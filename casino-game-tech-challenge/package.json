@@ -1,0 +1,29 @@
+{
+  "name": "casino-game-tech-challenge",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "npm run dev",
+    "dev": "vite",
+    "build": "oxlint && tsc && vite build",
+    "preview": "vite preview",
+    "lint": "oxlint",
+    "format": "oxfmt"
+  },
+  "dependencies": {
+    "@esotericsoftware/spine-pixi-v8": "~4.3.13",
+    "@pixi/3d": "^0.1.0",
+    "@pixi/sound": "^6.0.2",
+    "@pixi/ui": "^2.4.1",
+    "gsap": "^3.15.0",
+    "pixi-filters": "^6.1.5",
+    "pixi.js": "^8.23.0"
+  },
+  "devDependencies": {
+    "oxfmt": "^0.75.0",
+    "oxlint": "^1.90.0",
+    "typescript": "~7.0.2",
+    "vite": "^8.3.5"
+  }
+}

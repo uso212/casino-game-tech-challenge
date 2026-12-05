@@ -1,0 +1,44 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "task_id": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "PASSED",
+        "CHANGES_REQUESTED"
+      ]
+    },
+    "gc_allocations_detected": {
+      "type": "boolean"
+    },
+    "transform_compliant": {
+      "type": "boolean"
+    },
+    "visual_qa_passed": {
+      "type": "boolean"
+    },
+    "feedback": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "attempt_id": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "task_id",
+    "status",
+    "gc_allocations_detected",
+    "transform_compliant",
+    "visual_qa_passed",
+    "feedback",
+    "attempt_id"
+  ]
+}

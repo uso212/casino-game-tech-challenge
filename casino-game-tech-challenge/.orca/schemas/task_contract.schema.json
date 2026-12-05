@@ -1,0 +1,360 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "task_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,179}$"
+    },
+    "domain": {
+      "type": "string",
+      "enum": [
+        "blender",
+        "unity_csharp",
+        "testing",
+        "ui",
+        "shaders",
+        "audio",
+        "ai_behavior",
+        "gameplay",
+        "save_economy",
+        "scene_loading",
+        "localization",
+        "input_camera",
+        "docs",
+        "coordination_tooling"
+      ]
+    },
+    "skills": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Optional explicit skill names to inject instead of all domain_skills."
+    },
+    "target_model_role": {
+      "type": "string",
+      "enum": [
+        "blender_codegen",
+        "blender_codegen_math",
+        "blender_repair",
+        "blender_vision_qa",
+        "unity_csharp",
+        "unity_test",
+        "unity_ui",
+        "unity_shaders",
+        "unity_audio",
+        "unity_ai",
+        "unity_gameplay",
+        "unity_save_economy",
+        "unity_scene",
+        "unity_localization",
+        "reviewer_code",
+        "reviewer_large",
+        "utility",
+        "docs",
+        "coordination_tooling"
+      ]
+    },
+    "worktree_branch": {
+      "type": "string",
+      "pattern": "^worker/"
+    },
+    "input_files": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "prompt": {
+      "type": "string",
+      "minLength": 1
+    },
+    "validation_command": {
+      "oneOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "requires_visual_qa": {
+      "type": "boolean"
+    },
+    "base_ref": {
+      "type": "string",
+      "description": "Optional Git ref (commit, branch, or tag) to branch from. Defaults to HEAD. Allows chaining worker handoffs."
+    },
+    "review_route": {
+      "type": "string",
+      "enum": [
+        "code_audit",
+        "architecture_audit"
+      ],
+      "description": "Optional review route. Filled by Jev in the default routing backend, or by the frontier model (Codex/Claude Code) when routing.backend is frontier."
+    },
+    "frontier_model": {
+      "type": "string",
+      "enum": [
+        "gpt",
+        "claude"
+      ],
+      "description": "Frontier model backend for intake confirmation or routing fallback: 'gpt' (Codex) or 'claude' (Claude Code)."
+    },
+    "parent_task_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,179}$"
+    },
+    "slice_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,179}$"
+    },
+    "child_task_ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,179}$"
+      }
+    },
+    "subtasks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,179}$"
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "domain": {
+            "type": "string",
+            "enum": [
+              "blender",
+              "unity_csharp",
+              "testing",
+              "ui",
+              "shaders",
+              "audio",
+              "ai_behavior",
+              "gameplay",
+              "save_economy",
+              "scene_loading",
+              "localization",
+              "input_camera"
+            ]
+          },
+          "target_model_role": {
+            "type": "string",
+            "enum": [
+              "blender_codegen",
+              "blender_codegen_math",
+              "blender_repair",
+              "blender_vision_qa",
+              "unity_csharp",
+              "unity_test",
+              "unity_ui",
+              "unity_shaders",
+              "unity_audio",
+              "unity_ai",
+              "unity_gameplay",
+              "unity_save_economy",
+              "unity_scene",
+              "unity_localization",
+              "reviewer_code",
+              "reviewer_large",
+              "utility"
+            ]
+          },
+          "review_route": {
+            "type": "string",
+            "enum": [
+              "code_audit",
+              "architecture_audit"
+            ],
+            "description": "Optional review route. Filled by Jev in the default routing backend, or by the frontier model (Codex/Claude Code) when routing.backend is frontier."
+          },
+          "frontier_model": {
+            "type": "string",
+            "enum": [
+              "gpt",
+              "claude"
+            ],
+            "description": "Frontier model backend: 'gpt' (Codex) or 'claude' (Claude Code)."
+          },
+          "base_ref": {
+            "type": "string"
+          },
+          "requires_visual_qa": {
+            "type": "boolean"
+          },
+          "input_files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "validation_command": {
+            "oneOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string"
+                }
+              }
+            ]
+          },
+          "handoff": {
+            "$ref": "#/definitions/handoff"
+          },
+          "shared_constraints": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "\\S"
+            }
+          },
+          "depends_on": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,179}$"
+            },
+            "description": "Slice ids that must finish (READY_FOR_FRONTIER) before this slice starts."
+          },
+          "owns": {
+            "$ref": "#/definitions/owns"
+          },
+          "gate": {
+            "$ref": "#/definitions/gate"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      }
+    },
+    "handoff": {
+      "$ref": "#/definitions/handoff"
+    },
+    "shared_constraints": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
+    "owns": {
+      "$ref": "#/definitions/owns"
+    },
+    "gate": {
+      "$ref": "#/definitions/gate"
+    }
+  },
+  "required": [
+    "task_id",
+    "worktree_branch",
+    "input_files",
+    "prompt"
+  ],
+  "definitions": {
+    "owns": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      },
+      "description": "Repo-relative paths or globs this task may edit (** crosses directories; a plain path owns everything beneath it and its .meta files). Tasks with disjoint owns run in parallel; a task without owns runs alone."
+    },
+    "gate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "question"
+      ],
+      "properties": {
+        "question": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        }
+      },
+      "description": "A decision the user must make before this task starts (python .orca/scripts/orca_ops.py resolve <id> <answer>). The answer is given to the worker. Answering skip skips the task."
+    },
+    "handoff": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "objective",
+        "scope",
+        "constraints",
+        "acceptance_criteria",
+        "references"
+      ],
+      "properties": {
+        "objective": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "scope": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "minItems": 1
+        },
+        "context": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        },
+        "constraints": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        },
+        "acceptance_criteria": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "minItems": 1
+        },
+        "references": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        }
+      }
+    }
+  }
+}

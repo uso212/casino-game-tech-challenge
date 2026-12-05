@@ -1,0 +1,314 @@
+{
+  "casino-game-tech-challenge/.oxfmtrc.json": {
+    "mtime": 1796428473.2455022,
+    "seen": 1796443837.817624,
+    "ast_hash": "53872d14c7fb5e131fb085cedadb9d63",
+    "semantic_hash": ""
+  },
+  "casino-game-tech-challenge/.oxlintrc.json": {
+    "mtime": 1796428473.2605615,
+    "seen": 1796443837.8176293,
+    "ast_hash": "f1d4efa6a95ca45e11fc673ff5181f88",
+    "semantic_hash": ""
+  },
+  "casino-game-tech-challenge/.vscode/extensions.json": {
+    "mtime": 1796428473.2813427,
+    "seen": 1796443837.8176317,
+    "ast_hash": "bdbf53f013c09b0f9c16db4ee2cad696",
+    "semantic_hash": ""
+  },
+  "casino-game-tech-challenge/.vscode/settings.json": {
+    "mtime": 1796428473.333867,
+    "seen": 1796443837.8176334,
+    "ast_hash": "ab3ce0c86004331d0f47e1fb2bee0119",
+    "semantic_hash": ""
+  },
+  "casino-game-tech-challenge/package.json": {
+    "mtime": 1796428504.6416104,
+    "seen": 1796443837.8176343,
+    "ast_hash": "71e1203976d9ff7615b6b4ad2535387f",
+    "semantic_hash": ""
+  },
+  "casino-game-tech-challenge/public/style.css": {
+    "mtime": 1796428473.145605,
+    "seen": 1796443837.8176353,
+    "ast_hash": "298f9b878c74f7584f1eada402c2bbe8",
+    "semantic_hash": ""
+  },
+  "casino-game-tech-challenge/src/assets.ts": {
+    "mtime": 1796428473.423686,
+    "seen": 1796443837.8176363,
+    "ast_hash": "19ca0ec805a954dccfe20703da03c4fb",
+    "semantic_hash": ""
+  },
+  "casino-game-tech-challenge/src/cube.ts": {
+    "mtime": 1796428473.4302447,
+    "seen": 1796443837.8176372,
+    "ast_hash": "60963c8743ea78963eb821e3e6d50024",
+    "semantic_hash": ""
+  },
+  "casino-game-tech-challenge/src/main.ts": {
+    "mtime": 1796429214.165021,
+    "seen": 1796443837.8176382,
+    "ast_hash": "0f857b5f8c9f54e345de67df86b11670",
+    "semantic_hash": ""
+  },
+  "casino-game-tech-challenge/src/platform.ts": {
+    "mtime": 1796428473.4600136,
+    "seen": 1796443837.8176389,
+    "ast_hash": "6e56d3c93950faf9edea7bc82992af92",
+    "semantic_hash": ""
+  },
+  "casino-game-tech-challenge/src/scene.ts": {
+    "mtime": 1796428473.4690447,
+    "seen": 1796443837.8176398,
+    "ast_hash": "4adadab264ef95d910aee9ecf4cc632b",
+    "semantic_hash": ""
+  },
+  "casino-game-tech-challenge/src/vite-env.d.ts": {
+    "mtime": 1796428473.4755852,
+    "seen": 1796443837.817641,
+    "ast_hash": "0352474ba2918efe13895edbc3780d94",
+    "semantic_hash": ""
+  },
+  "casino-game-tech-challenge/tsconfig.json": {
+    "mtime": 1796428473.3428745,
+    "seen": 1796443837.8176417,
+    "ast_hash": "2ebe58ad1cd88024e9506f225a89103b",
+    "semantic_hash": ""
+  },
+  "casino-game-tech-challenge/vite.config.ts": {
+    "mtime": 1796428473.4821064,
+    "seen": 1796443837.8176427,
+    "ast_hash": "a4dd463d4e37055edfa5aace5181f267",
+    "semantic_hash": ""
+  },
+  "package.json": {
+    "mtime": 1796429020.8974717,
+    "seen": 1796443837.8176434,
+    "ast_hash": "4352ba7688f3391d0bc258383aa64494",
+    "semantic_hash": ""
+  },
+  "casino-game-tech-challenge/.agents/skills/documentation-authoring/SKILL.md": {
+    "mtime": 1795753218.3851826,
+    "seen": 1796443837.8176446,
+    "ast_hash": "64222e96436cf7995e4e337d5eb58d1b",
+    "semantic_hash": ""
+  },
+  "casino-game-tech-challenge/.agents/skills/documentation-authoring/references/current-state-and-stale-purging.md": {
+    "mtime": 1793829035.0751677,
+    "seen": 1796443837.8176455,
+    "ast_hash": "5d76d5e49e44bc326470de2c96e94662",
+    "semantic_hash": ""
+  },
+  "casino-game-tech-challenge/.agents/skills/documentation-authoring/references/modular-subfiles-depth-1.md": {
+    "mtime": 1793829050.2562299,
+    "seen": 1796443837.8176463,
+    "ast_hash": "e80d497a2b6c9d269223a12870472ce7",
+    "semantic_hash": ""
+  },
+  "casino-game-tech-challenge/.agents/skills/documentation-authoring/references/revision-history-separation.md": {
+    "mtime": 1795753223.5724232,
+    "seen": 1796443837.8176472,
+    "ast_hash": "6e1db01b353123ab04e3573b55d345dd",
+    "semantic_hash": ""
+  },
+  "casino-game-tech-challenge/.agents/skills/documentation-authoring/references/timing-and-authoring-workflow.md": {
+    "mtime": 1793829028.24934,
+    "seen": 1796443837.8176482,
+    "ast_hash": "6457b940509981c40716aeed11bde408",
+    "semantic_hash": ""
+  },
+  "casino-game-tech-challenge/.agents/skills/graphify-intent-routing/SKILL.md": {
+    "mtime": 1796443761.1124775,
+    "seen": 1796443837.817649,
+    "ast_hash": "1408a21735c2d16ac2d7936115ebd223",
+    "semantic_hash": ""
+  },
+  "casino-game-tech-challenge/.agents/skills/pixi-architecture/SKILL.md": {
+    "mtime": 1796443761.937799,
+    "seen": 1796443837.8176498,
+    "ast_hash": "13feaeed27ac2c78ad3587a2a7c67d1f",
+    "semantic_hash": ""
+  },
+  "casino-game-tech-challenge/.agents/skills/pixi-asset-optimization/SKILL.md": {
+    "mtime": 1796443763.5427804,
+    "seen": 1796443837.817651,
+    "ast_hash": "5a1caff6370cdb53625da82c50b6c168",
+    "semantic_hash": ""
+  },
+  "casino-game-tech-challenge/.agents/skills/pixi-audio/SKILL.md": {
+    "mtime": 1796443763.154589,
+    "seen": 1796443837.817652,
+    "ast_hash": "fa9400fe9c8fcfdf218fff3ef00cd610",
+    "semantic_hash": ""
+  },
+  "casino-game-tech-challenge/.agents/skills/pixi-gsap-animation/SKILL.md": {
+    "mtime": 1796443763.9491735,
+    "seen": 1796443837.8176527,
+    "ast_hash": "01b563ff4f23eaf5c13e3743a641345f",
+    "semantic_hash": ""
+  },
+  "casino-game-tech-challenge/.agents/skills/pixi-ui/SKILL.md": {
+    "mtime": 1796443762.5644622,
+    "seen": 1796443837.8176534,
+    "ast_hash": "ac22681b56e6fbeeb5edc2c26d5c3a46",
+    "semantic_hash": ""
+  },
+  "casino-game-tech-challenge/.agents/skills/self-improvement/SKILL.md": {
+    "mtime": 1796279981.852059,
+    "seen": 1796443837.8176546,
+    "ast_hash": "e68e74ef77a29310ba3099a9444305b3",
+    "semantic_hash": ""
+  },
+  "casino-game-tech-challenge/.agents/skills/self-improvement/references/single-agent-report-template.md": {
+    "mtime": 1796279981.8530614,
+    "seen": 1796443837.8176556,
+    "ast_hash": "f16cac2f0f694387ce448e97847f3b1c",
+    "semantic_hash": ""
+  },
+  "casino-game-tech-challenge/.agents/skills/skill-authoring/SKILL.md": {
+    "mtime": 1796424752.7474136,
+    "seen": 1796443837.8176563,
+    "ast_hash": "1b6ef5a9b64f780d34628d8101d4e746",
+    "semantic_hash": ""
+  },
+  "casino-game-tech-challenge/.agents/skills/ts-conventions/SKILL.md": {
+    "mtime": 1796443761.517668,
+    "seen": 1796443837.817657,
+    "ast_hash": "fc84ab4baeee060413ae73a7eb2e758f",
+    "semantic_hash": ""
+  },
+  "casino-game-tech-challenge/.claude/skills/documentation-authoring/SKILL.md": {
+    "mtime": 1795753218.3851826,
+    "seen": 1796443837.8176582,
+    "ast_hash": "64222e96436cf7995e4e337d5eb58d1b",
+    "semantic_hash": ""
+  },
+  "casino-game-tech-challenge/.claude/skills/documentation-authoring/references/current-state-and-stale-purging.md": {
+    "mtime": 1793829035.0751677,
+    "seen": 1796443837.8176587,
+    "ast_hash": "5d76d5e49e44bc326470de2c96e94662",
+    "semantic_hash": ""
+  },
+  "casino-game-tech-challenge/.claude/skills/documentation-authoring/references/modular-subfiles-depth-1.md": {
+    "mtime": 1793829050.2562299,
+    "seen": 1796443837.8176594,
+    "ast_hash": "e80d497a2b6c9d269223a12870472ce7",
+    "semantic_hash": ""
+  },
+  "casino-game-tech-challenge/.claude/skills/documentation-authoring/references/revision-history-separation.md": {
+    "mtime": 1795753223.5724232,
+    "seen": 1796443837.8176603,
+    "ast_hash": "6e1db01b353123ab04e3573b55d345dd",
+    "semantic_hash": ""
+  },
+  "casino-game-tech-challenge/.claude/skills/documentation-authoring/references/timing-and-authoring-workflow.md": {
+    "mtime": 1793829028.24934,
+    "seen": 1796443837.8176615,
+    "ast_hash": "6457b940509981c40716aeed11bde408",
+    "semantic_hash": ""
+  },
+  "casino-game-tech-challenge/.claude/skills/graphify-intent-routing/SKILL.md": {
+    "mtime": 1796443761.1124775,
+    "seen": 1796443837.8176622,
+    "ast_hash": "1408a21735c2d16ac2d7936115ebd223",
+    "semantic_hash": ""
+  },
+  "casino-game-tech-challenge/.claude/skills/pixi-architecture/SKILL.md": {
+    "mtime": 1796443761.937799,
+    "seen": 1796443837.817663,
+    "ast_hash": "13feaeed27ac2c78ad3587a2a7c67d1f",
+    "semantic_hash": ""
+  },
+  "casino-game-tech-challenge/.claude/skills/pixi-asset-optimization/SKILL.md": {
+    "mtime": 1796443763.5427804,
+    "seen": 1796443837.8176637,
+    "ast_hash": "5a1caff6370cdb53625da82c50b6c168",
+    "semantic_hash": ""
+  },
+  "casino-game-tech-challenge/.claude/skills/pixi-audio/SKILL.md": {
+    "mtime": 1796443763.154589,
+    "seen": 1796443837.8176649,
+    "ast_hash": "fa9400fe9c8fcfdf218fff3ef00cd610",
+    "semantic_hash": ""
+  },
+  "casino-game-tech-challenge/.claude/skills/pixi-gsap-animation/SKILL.md": {
+    "mtime": 1796443763.9491735,
+    "seen": 1796443837.8176656,
+    "ast_hash": "01b563ff4f23eaf5c13e3743a641345f",
+    "semantic_hash": ""
+  },
+  "casino-game-tech-challenge/.claude/skills/pixi-ui/SKILL.md": {
+    "mtime": 1796443762.5644622,
+    "seen": 1796443837.8176663,
+    "ast_hash": "ac22681b56e6fbeeb5edc2c26d5c3a46",
+    "semantic_hash": ""
+  },
+  "casino-game-tech-challenge/.claude/skills/self-improvement/SKILL.md": {
+    "mtime": 1796279981.852059,
+    "seen": 1796443837.817667,
+    "ast_hash": "e68e74ef77a29310ba3099a9444305b3",
+    "semantic_hash": ""
+  },
+  "casino-game-tech-challenge/.claude/skills/self-improvement/references/single-agent-report-template.md": {
+    "mtime": 1796279981.8530614,
+    "seen": 1796443837.8176677,
+    "ast_hash": "f16cac2f0f694387ce448e97847f3b1c",
+    "semantic_hash": ""
+  },
+  "casino-game-tech-challenge/.claude/skills/skill-authoring/SKILL.md": {
+    "mtime": 1796424752.7474136,
+    "seen": 1796443837.8176692,
+    "ast_hash": "1b6ef5a9b64f780d34628d8101d4e746",
+    "semantic_hash": ""
+  },
+  "casino-game-tech-challenge/.claude/skills/ts-conventions/SKILL.md": {
+    "mtime": 1796443761.517668,
+    "seen": 1796443837.8176699,
+    "ast_hash": "fc84ab4baeee060413ae73a7eb2e758f",
+    "semantic_hash": ""
+  },
+  "casino-game-tech-challenge/index.html": {
+    "mtime": 1796428473.1716857,
+    "seen": 1796443837.8176708,
+    "ast_hash": "bf47900c9e9a7a5feb45d750efbb4124",
+    "semantic_hash": ""
+  },
+  "casino-game-tech-challenge/public/assets/bunny.png": {
+    "mtime": 1796428473.3845544,
+    "seen": 1796443837.8176718,
+    "ast_hash": "671dfaa933552f588d943ca39375807e",
+    "semantic_hash": ""
+  },
+  "casino-game-tech-challenge/public/assets/button.png": {
+    "mtime": 1796428473.398108,
+    "seen": 1796443837.8176725,
+    "ast_hash": "5992a70e51b4cabc7dd69f133a938a2d",
+    "semantic_hash": ""
+  },
+  "casino-game-tech-challenge/public/favicon.png": {
+    "mtime": 1796428473.4191532,
+    "seen": 1796443837.8176732,
+    "ast_hash": "404a7b253f562814552c3ef507e197e3",
+    "semantic_hash": ""
+  },
+  "casino-game-tech-challenge/public/assets/sounds/sfx-press.wav": {
+    "mtime": 1796428473.5012343,
+    "seen": 1796443837.8176742,
+    "ast_hash": "f3fceca5c585890aa08e263753463bff",
+    "semantic_hash": ""
+  },
+  "casino-game-tech-challenge/package-lock.json": {
+    "mtime": 1796429529.8600185,
+    "seen": 1796443837.817675,
+    "ast_hash": "0f5bed07de691fd7f23dc8dcd50d165e",
+    "semantic_hash": ""
+  },
+  "package-lock.json": {
+    "mtime": 1796429020.90001,
+    "seen": 1796443837.8176756,
+    "ast_hash": "627d92d23eaab6af31aad0e5d3e99453",
+    "semantic_hash": ""
+  }
+}

@@ -1,0 +1,209 @@
+{
+  "nested_worker_depth_limit": 1,
+  "max_worker_retries": 3,
+  "parallel": {
+    "max_workers": 3,
+    "validation_lock_timeout_s": 7200
+  },
+  "liveness": {
+    "enabled": true,
+    "interval_s": 30,
+    "stall_after_s": 900
+  },
+  "worktree_base_dir": ".orca/worktrees",
+  "placement": {
+    "reserve_gb": 2
+  },
+
+  "skills_dir": ".agents/skills",
+  "launch_confirmation_tab": false,
+  "required_skills": [
+    "ts-conventions"
+  ],
+  "domain_skills": {
+    "docs":                 ["documentation-authoring"],
+    "coordination_tooling": [],
+    "ts_architecture":      ["ts-conventions", "pixi-architecture"],
+    "ui":                   ["pixi-ui", "ts-conventions"],
+    "audio":                ["pixi-audio", "ts-conventions"],
+    "animation":            ["pixi-gsap-animation", "ts-conventions"],
+    "optimization":         ["pixi-asset-optimization", "ts-conventions"],
+    "testing":              ["ts-conventions"]
+  },
+
+  "repo_constraints": "PixiJS v8 + TypeScript (Vite, oxlint, oxfmt). Keep src/contracts/ free of Pixi/DOM imports; keep outcomes server-authoritative.",
+
+  "routing": {
+    "backend": "jev",
+    "fallback": "frontier",
+    "jev_model": "jev-latest",
+    "min_confidence": 0.5
+  },
+  "frontier_routes": {
+    "gpt": {
+      "command": "codex",
+      "new_session": true,
+      "description": "OpenAI GPT frontier model (Codex)"
+    },
+    "claude": {
+      "command": "claude",
+      "new_session": true,
+      "description": "Anthropic Claude frontier model (Claude Code)"
+    }
+  },
+  "frontier_route": {
+    "command": "codex",
+    "new_session": true
+  },
+  "default_frontier": "gpt",
+
+  "worker_routes": {
+    "ts_core": {
+      "command": "claude -p --model sonnet",
+      "reasoning_effort": "medium",
+      "routing_description": "TypeScript architecture, WebSocket protocol, state machines, contracts, core services"
+    },
+    "ts_test": {
+      "command": "codex exec -m gpt-6.2-sol -c model_reasoning_effort=low",
+      "reasoning_effort": "low",
+      "routing_description": "Unit/integration tests, protocol mocks, fixtures, assertions"
+    },
+    "docs": {
+      "command": "agy --model gemini-4-hydrogen-medium",
+      "reasoning_effort": "medium",
+      "routing_description": "Documentation authoring, Markdown guides, DECISIONS.md, ARCHITECTURE.md, AI_LOG.md, PERFORMANCE.md"
+    },
+    "coordination_tooling": {
+      "command": "agy --model gemini-4-hydrogen-medium",
+      "reasoning_effort": "medium",
+      "routing_description": "Orchestration scripts, CLI tooling, workflow config, Python/shell automation"
+    },
+    "pixi_ui": {
+      "command": "agy --model gemini-4-neon-medium",
+      "reasoning_effort": "medium",
+      "routing_description": "PixiJS v8 + @pixi/ui layouts, responsive mobile/desktop screens, BitmapText HUD"
+    },
+    "pixi_audio": {
+      "command": "agy --model gemini-4-neon-medium",
+      "reasoning_effort": "medium",
+      "routing_description": "@pixi/sound playback, mobile first-tap AudioContext unlock, audio cues"
+    },
+    "pixi_animation": {
+      "command": "agy --model gemini-4-neon-medium",
+      "reasoning_effort": "medium",
+      "routing_description": "GSAP timelines, Spine/PixiJS Ticker animations, Turbo/skip presentation"
+    },
+    "pixi_optimization": {
+      "command": "codex exec -m gpt-6.2-sol -c model_reasoning_effort=medium",
+      "reasoning_effort": "medium",
+      "routing_description": "Vite bundle splitting, Assets preloading, WebGL memory and mobile performance"
+    },
+    "reviewer_code": {
+      "command": "claude -p --model sonnet",
+      "reasoning_effort": "medium",
+      "routing_description": "Code review, strict TypeScript, disposal/cleanup audits, style enforcement"
+    },
+    "reviewer_large": {
+      "command": "agy --model gemini-4-neon-high",
+      "reasoning_effort": "high",
+      "routing_description": "Large architectural review"
+    },
+    "utility": {
+      "command": "agy --model gemini-4-neon-low",
+      "reasoning_effort": "low",
+      "routing_description": "Diff formatting, plumbing, mass file moves"
+    }
+  },
+
+  "test_command_unix":    "npm run build",
+  "test_command_windows": "npm run build",
+
+  "review_routes": {
+    "code_audit": {
+      "command": "claude -p --model sonnet",
+      "reasoning_effort": "medium",
+      "routing_description": "Style, GC, boxing, LINQ in hot paths, null safety"
+    },
+    "architecture_audit": {
+      "command": "agy --model gemini-4-neon-medium",
+      "reasoning_effort": "medium",
+      "routing_description": "Package boundaries, frozen contracts, coupling, system integrity"
+    }
+  },
+  "review_extra_gates": "",
+
+  "utility_route": "agy --model gemini-4-neon-low",
+
+  "provider_fallbacks": {
+    "order": ["codex", "claude", "agy"],
+    "families": {
+      "opus": { "claude": "opus", "codex": "sol", "agy": "neon" },
+      "sonnet": { "claude": "sonnet", "codex": "sol", "agy": "hydrogen" },
+      "haiku": { "claude": "haiku", "codex": "luna", "agy": "hydrogen-low" }
+    }
+  },
+  "model_policy": {
+    "capabilities": {
+      "routine": {
+        "description": "Routine, bounded work with straightforward verification and low consequences of error.",
+        "candidates": [
+          {
+            "provider": "codex",
+            "row": "haiku",
+            "effort": "low"
+          },
+          {
+            "provider": "claude",
+            "row": "haiku",
+            "effort": "low"
+          },
+          {
+            "provider": "agy",
+            "row": "haiku",
+            "effort": "low"
+          }
+        ]
+      },
+      "clear_spec": {
+        "description": "Clear specification with moderate implementation or review complexity; account for retry risk.",
+        "candidates": [
+          {
+            "provider": "codex",
+            "row": "sonnet",
+            "effort": "medium"
+          },
+          {
+            "provider": "claude",
+            "row": "sonnet",
+            "effort": "medium"
+          },
+          {
+            "provider": "agy",
+            "row": "sonnet",
+            "effort": "medium"
+          }
+        ]
+      },
+      "critical": {
+        "description": "High consequence, ambiguous, or safety-critical work requiring stronger reasoning and review.",
+        "candidates": [
+          {
+            "provider": "codex",
+            "row": "opus",
+            "effort": "high"
+          },
+          {
+            "provider": "claude",
+            "row": "opus",
+            "effort": "high"
+          },
+          {
+            "provider": "agy",
+            "row": "opus",
+            "effort": "high"
+          }
+        ]
+      }
+    }
+  }
+}
