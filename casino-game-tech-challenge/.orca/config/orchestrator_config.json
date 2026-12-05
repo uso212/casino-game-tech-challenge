@@ -28,7 +28,7 @@
     "audio":                ["pixi-audio", "ts-conventions"],
     "animation":            ["pixi-gsap-animation", "ts-conventions"],
     "optimization":         ["pixi-asset-optimization", "ts-conventions"],
-    "testing":              ["ts-conventions"]
+    "testing":              ["ts-conventions", "web-playable-tests"]
   },
 
   "repo_constraints": "PixiJS v8 + TypeScript (Vite, oxlint, oxfmt). Keep src/contracts/ free of Pixi/DOM imports; keep outcomes server-authoritative.",

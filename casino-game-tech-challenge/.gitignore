@@ -25,3 +25,7 @@ dist
 # Orca ephemeral worktrees & state
 .orca/worktrees/
 .orca/state/
+
+# Playwright artifacts
+test-results/
+playwright-report/

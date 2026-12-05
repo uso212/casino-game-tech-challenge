@@ -9,7 +9,9 @@
     "build": "oxlint && tsc && vite build",
     "preview": "vite preview",
     "lint": "oxlint",
-    "format": "oxfmt"
+    "format": "oxfmt",
+    "test": "vitest run",
+    "test:e2e": "npm run build && playwright test"
   },
   "dependencies": {
     "@esotericsoftware/spine-pixi-v8": "~4.3.13",
@@ -21,9 +23,11 @@
     "pixi.js": "^8.23.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "oxfmt": "^0.75.0",
     "oxlint": "^1.90.0",
     "typescript": "~7.0.2",
-    "vite": "^8.3.5"
+    "vite": "^8.3.5",
+    "vitest": "^5.1.2"
   }
 }
