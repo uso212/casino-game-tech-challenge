@@ -107,7 +107,16 @@ def main() -> int:
         return 0
 
     run_gh(["pr", "comment", str(args.pr), "--body", comment])
-    run_gh(["pr", "merge", str(args.pr), "--merge", "--delete-branch"])
+    run_gh(["pr", "merge", str(args.pr), "--merge"])
+    # Delete remote branch without failing on local Orca worktree checkouts
+    head_ref = str(pr.get("headRefName", ""))
+    if head_ref:
+        subprocess.run(
+            ["git", "push", "origin", "--delete", head_ref],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
     print(json.dumps({"ok": True, "merged": args.pr, "sha": head_oid, "url": pr.get("url")}, indent=2))
     return 0
 
