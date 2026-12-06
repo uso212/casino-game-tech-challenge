@@ -1,0 +1,16 @@
+# Known Gaps
+
+Documented cuts, omissions, and verification boundaries for the current implementation.
+
+1. **Real-Money Authentication & Session Tokens**
+   - **What is omitted:** Production OAuth/JWT authentication, server-issued signed session tokens, and KYC/wallet integration. The client uses `?userId=` query/session-storage identity against the local mock server.
+   - **Impact:** Cannot be deployed directly to real-money production without adding an auth token exchange before the WebSocket handshake.
+   - **Where it stopped:** Handshake and `RESUME` / `TAKEOVER` protocol flows are implemented and tested against the mock server (`src/engine/net/BrowserWebSocketPort.ts`).
+
+2. **Physical Low-End Android Device Matrix**
+   - **What is omitted:** Live testing on physical low-end Android devices (e.g. 2 GB RAM, Moto G / Redmi class) over real 3G/4G networks.
+   - **Impact:** WebGL context loss, thermal throttling, and mobile browser audio-unlock quirks are verified only in Edge mobile emulation (`390x844`, `4x` CPU, `1.6/0.75 Mbps`, `150 ms` RTT).
+   - **Where it stopped:** Automated cold-load benchmarks (`npm run perf:cold`) and 28 Playwright E2E tests pass in Edge emulation.
+
+3. **Biggest Remaining Uncertainty**
+   - **What it is:** Real-world WebSocket jitter and WebGL context recovery on low-memory Android WebViews under background/foreground tab switching.

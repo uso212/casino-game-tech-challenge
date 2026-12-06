@@ -17,21 +17,21 @@ Append-only architectural and engineering decisions for the casino coin-flip cha
   4. Object pooling for PixiJS coin/particles and strict `destroy()`/asset cleanup on game switch for zero per-flip allocations.
 - **Alternatives:** Fixed-interval reconnects, polling `get_open_round` on every socket open, or per-flip sprite/graphic allocations.
 - **Why:** Fixed reconnects amplify 10k-user outages into gateway storms; polling wastes server capacity; per-flip allocations degrade mobile frame pacing.
-- **Evidence:** `TODO(evidence)` — M2 reconnect/backoff unit tests, M3 pooled Pixi stage, M4 throttled trace.
+- **Evidence:** `roundReducer` (`src/domain/reducer.ts`), `tests/unit/domain/reducer.test.ts` (reconnect/backoff & single-flight quote fencing), `BrowserWebSocketPort` (`src/engine/net/BrowserWebSocketPort.ts`), `tests/e2e/faults.spec.ts`, and `tests/fixtures/perf-m4.json` (throttled cold-load trace, resolving the initial uncertainty around drop windows between server write and browser delivery as well as cold playable time vs. the 3s budget).
 - **Revisit:** If backend introduces explicit `Retry-After` / server-pushed backoff hints or multi-game lobby preloading.
 
 ## D-03 Deterministic Testing & Token-Efficient CLI Automation
 - **Decision:** Enforce deterministic unit (`vi.useFakeTimers()`, scripted WebSocket doubles, zero wall-clock sleeps) and E2E Playwright tests (deterministic mock/route fixtures, fixed `390×844` and desktop viewports, zero `waitForTimeout`, settled/Turbo assertions), executed through single-command npm/CLI scripts with concise reporters (`--reporter=dot` / `--reporter=line`) to minimize token usage.
 - **Alternatives:** Verbose default test output, ad-hoc multi-command runs, or wall-clock `setTimeout`/`waitForTimeout` waits.
 - **Why:** Deterministic tests eliminate flakiness across CI and agent runs, and concise single-command CLI scripts avoid flooding agent context windows with noisy logs. (See `AI-02`.)
-- **Evidence:** `TODO(evidence)` — `web-playable-tests` skill update and M1/M2 test suite runs.
+- **Evidence:** `web-playable-tests` skill, `tests/unit/domain/reducer.test.ts`, `tests/e2e/faults.spec.ts`, and `npm run verify` / `npm run test:e2e` passing runs.
 - **Revisit:** If E2E visual diffing or real-device farm runners require a separate CI reporter.
 
 ## D-04 Unified Module Topology, Pattern Split & PixiJS v8 Async Init Guard
 - **Decision:** Unify `plan/SOLUTION.md` and `pixi-architecture` around a strict 5-layer acyclic DAG: `src/contracts/` → `src/domain/` (pure protocol validators, `(state, event) => [nextState, effects[]]` round reducer, `store.subscribe` Observer) → `src/engine/` (`net/` WebSocket/backoff/heartbeat/session, Pixi stage/pool/loader, `@pixi/sound` audio, shared HTML primitives) → `src/features/coinflip/` (game adapter + `enter`/`update`/`exit` Pixi visual animation states) → `src/app/CompositionRoot.ts` (service wiring, `FakeSocket` test injection, `await app.init({ resizeTo: stageEl })` cancellation/teardown and non-zero `stageEl` dimension check). Document all 8 game-programming patterns (State Machine, Command/Transaction, Object Pool, Flyweight, Adapter/Strategy, Game Loop/Update Method, Composition Root, Observer) in `ARCHITECTURE.md`.
 - **Alternatives:** Keeping `src/core/` overloaded for both pure reducer and Pixi wrappers, using a global `EventBus` for round state, or using class-based `enter`/`update`/`exit` states for network round recovery.
 - **Why:** Splitting `domain/` (zero Pixi/DOM) from `engine/` eliminates import ambiguity, keeps Vitest round tests fast and deterministic, preserves `enter`/`update`/`exit` where it shines (Pixi Ticker animations), and prevents mobile `0×0` canvas or mid-`init()` unmount races. (See `AI-03`.)
-- **Evidence:** `TODO(evidence)` — M1 `src/` scaffolding, `CompositionRoot` unit/E2E teardown check, and `ARCHITECTURE.md` pattern table.
+- **Evidence:** `src/` 5-layer DAG scaffolding, `CompositionRoot` (`src/app/CompositionRoot.ts`) unit/E2E teardown checks, `ARCHITECTURE.md` pattern table, and `tests/fixtures/perf-m4.json` (establishing the 20-game / 5-developer reuse boundary between `src/contracts/` + `src/engine/` and `src/features/coinflip/`).
 - **Revisit:** Only if a future multi-game shell needs separate workspace packages.
 
 ## D-05 Prune `@pixi/ui` Alongside Heavy Pixi Add-ons; HTML/CSS Controls
@@ -96,3 +96,10 @@ Append-only architectural and engineering decisions for the casino coin-flip cha
 - **Why:** Deferring `@pixi/sound` trims the initial critical-path bundle and speeds up throttled cold playable load (2648 ms / 167.2 KiB gz -> 2382 ms / 159.55 KiB gz) without sacrificing first-gesture audio unlock; the 28-test Playwright Edge suite verifies real browser gameplay, responsiveness, and zero console/page errors.
 - **Evidence:** Commit `9960948`; 93/93 Vitest unit tests, 28/28 Edge E2E tests (0 console/page errors), throttled cold playable median 2382 ms / 159.55 KiB gz (down from 2648 ms / 167.2 KiB gz), and 4 captured screenshots.
 - **Revisit:** If audio preloading requirements change or additional browser targets are added.
+
+## D-14 Real-Money Identity, Server-Authoritative RNG, and DevTools Tampering
+- **Decision:** Keep all RNG, payout calculation, quote pricing, and balance state strictly server-authoritative; treat client state as a display-only projection of server snapshots (`welcome`, `quote`, `round`, `open_round`, `acked`, `balance`, `balance_changed`, `quote_changed`, where `resumed` is a boolean field on `welcome`), and never trust client-side balance or outcome values.
+- **Alternatives:** Client-side RNG with server verification, or optimistic local balance updates without server confirmation.
+- **Why:** Prevents DevTools tampering (editing DOM, localStorage, or JS state cannot alter server-settled outcomes or balances) and isolates real-money identity to an authenticated WebSocket handshake token.
+- **Evidence:** `src/domain/reducer.ts` (server-snapshot-driven transitions), `src/contracts/protocol.ts`, `KNOWN_GAPS.md` (real-money auth omission).
+- **Revisit:** When integrating production JWT/OAuth token exchange into `BrowserWebSocketPort.ts`.
