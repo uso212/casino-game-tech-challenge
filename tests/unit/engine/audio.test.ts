@@ -195,4 +195,20 @@ describe("PixiSoundAdapter", () => {
     adapter.destroy();
     expect(close).toHaveBeenCalledTimes(1);
   });
+
+  it("defers @pixi/sound import until unlock() when preload is false", async () => {
+    const adapter = new PixiSoundAdapter({ preload: false });
+    await vi.dynamicImportSettled();
+
+    adapter.play("flip");
+    expect(mockSound.play).not.toHaveBeenCalled();
+
+    adapter.unlock();
+    await vi.dynamicImportSettled();
+    expect(mockSound.context.audioContext.resume).toHaveBeenCalledTimes(1);
+
+    adapter.play("flip");
+    expect(mockSound.play).toHaveBeenCalledWith("flip");
+    adapter.destroy();
+  });
 });

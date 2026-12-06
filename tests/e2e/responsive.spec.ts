@@ -1,0 +1,122 @@
+import { expect, test } from "@playwright/test";
+
+import {
+  assertLayoutInvariants,
+  attachErrorListeners,
+  installMockSocket,
+} from "./helpers.ts";
+
+const SCREENSHOT_DIR = "Docs/Reports/screenshots";
+
+test.describe("responsive layout, touch targets, and mid-flip rotation", () => {
+  test("390x844 portrait layout has >=44px targets, non-zero canvas, and settles", async ({
+    page,
+  }, testInfo) => {
+    const errors = attachErrorListeners(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const mock = await installMockSocket(page);
+
+    await page.goto("/");
+    await expect(page.locator("#flip")).toBeEnabled();
+    await assertLayoutInvariants(page);
+
+    if (testInfo.project.name === "mobile-portrait") {
+      await page.screenshot({ path: `${SCREENSHOT_DIR}/portrait-idle.png` });
+    }
+
+    await page.locator("#flip").click();
+    await expect
+      .poll(() => mock.received.some((m) => m.type === "acked"))
+      .toBe(true);
+    await expect(page.locator("#result")).toHaveText("heads · Payout 19.5");
+    await assertLayoutInvariants(page);
+
+    if (testInfo.project.name === "mobile-portrait") {
+      await page.screenshot({ path: `${SCREENSHOT_DIR}/portrait-settled.png` });
+    }
+
+    expect(mock.sent.filter((m) => m.type === "place_round")).toHaveLength(1);
+    expect(errors).toEqual([]);
+  });
+
+  test("844x390 landscape layout renders without clipping or overlap", async ({
+    page,
+  }, testInfo) => {
+    const errors = attachErrorListeners(page);
+    await page.setViewportSize({ width: 844, height: 390 });
+    const mock = await installMockSocket(page);
+
+    await page.goto("/");
+    await expect(page.locator("#flip")).toBeEnabled();
+    await assertLayoutInvariants(page);
+
+    await page.locator("#flip").click();
+    await expect
+      .poll(() => mock.received.some((m) => m.type === "acked"))
+      .toBe(true);
+    await expect(page.locator("#result")).toHaveText("heads · Payout 19.5");
+    await assertLayoutInvariants(page);
+
+    if (testInfo.project.name === "mobile-portrait") {
+      await page.screenshot({ path: `${SCREENSHOT_DIR}/landscape.png` });
+    }
+
+    expect(mock.sent.filter((m) => m.type === "place_round")).toHaveLength(1);
+    expect(errors).toEqual([]);
+  });
+
+  test("1280x720 desktop layout renders without clipping or overlap", async ({
+    page,
+  }, testInfo) => {
+    const errors = attachErrorListeners(page);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    const mock = await installMockSocket(page);
+
+    await page.goto("/");
+    await expect(page.locator("#flip")).toBeEnabled();
+    await assertLayoutInvariants(page);
+
+    await page.locator("#flip").click();
+    await expect
+      .poll(() => mock.received.some((m) => m.type === "acked"))
+      .toBe(true);
+    await expect(page.locator("#result")).toHaveText("heads · Payout 19.5");
+    await assertLayoutInvariants(page);
+
+    if (testInfo.project.name === "desktop") {
+      await page.screenshot({ path: `${SCREENSHOT_DIR}/desktop.png` });
+    }
+
+    expect(mock.sent.filter((m) => m.type === "place_round")).toHaveLength(1);
+    expect(errors).toEqual([]);
+  });
+
+  test("rotates mid-flip between portrait and landscape without clipping", async ({
+    page,
+  }) => {
+    const errors = attachErrorListeners(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const mock = await installMockSocket(page);
+
+    await page.goto("/");
+    await expect(page.locator("#flip")).toBeEnabled();
+    await assertLayoutInvariants(page);
+
+    await page.locator("#flip").click();
+    await expect
+      .poll(() => mock.received.some((m) => m.type === "round"))
+      .toBe(true);
+
+    await page.setViewportSize({ width: 844, height: 390 });
+    await assertLayoutInvariants(page);
+
+    await expect
+      .poll(() => mock.received.some((m) => m.type === "acked"))
+      .toBe(true);
+    await expect(page.locator("#result")).toHaveText("heads · Payout 19.5");
+    await assertLayoutInvariants(page);
+
+    expect(mock.sent.filter((m) => m.type === "place_round")).toHaveLength(1);
+    expect(errors).toEqual([]);
+  });
+});

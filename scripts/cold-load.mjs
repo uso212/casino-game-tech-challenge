@@ -8,8 +8,7 @@ import { chromium } from "@playwright/test";
 const PORT = Number(process.env.COLD_LOAD_PORT ?? 4174);
 const BASE_URL = `http://localhost:${PORT}`;
 const DIST_DIR = path.resolve("dist");
-const BASELINE_PATH = path.resolve("tests/fixtures/baseline.json");
-const RUN_COUNT = 5;
+const PROBE_PATH = path.resolve("tests/fixtures/mock-probe.json");
 
 const THROTTLE = {
   downloadMbps: 1.6,
@@ -20,12 +19,77 @@ const THROTTLE = {
 
 const VIEWPORT = { width: 390, height: 844 };
 
+function parseArgs(argv) {
+  let runs = 5;
+  let throttle = true;
+  let outPath = path.resolve("tests/fixtures/baseline.json");
+  let label = null;
+
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === "--runs" && argv[i + 1]) {
+      runs = Math.max(1, Number(argv[++i]));
+    } else if (arg === "--throttle") {
+      throttle = true;
+    } else if (arg === "--no-throttle") {
+      throttle = false;
+    } else if (arg === "--out" && argv[i + 1]) {
+      outPath = path.resolve(argv[++i]);
+    } else if (arg === "--label" && argv[i + 1]) {
+      label = argv[++i];
+    }
+  }
+  return { runs, throttle, outPath, label };
+}
+
 function getCommitSha() {
   try {
     return execSync("git rev-parse --short HEAD", { encoding: "utf8" }).trim();
   } catch {
     return "unknown";
   }
+}
+
+function walkFiles(dir) {
+  const out = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      out.push(...walkFiles(full));
+    } else if (entry.isFile()) {
+      out.push(full);
+    }
+  }
+  return out;
+}
+
+function summarizeDist() {
+  const files = walkFiles(DIST_DIR);
+  let jsFileCount = 0;
+  let totalRawBytes = 0;
+  let totalGzBytes = 0;
+  let entryGzBytes = 0;
+
+  for (const file of files) {
+    const raw = fs.readFileSync(file);
+    const gz = zlib.gzipSync(raw, { level: 9 }).length;
+    totalRawBytes += raw.length;
+    totalGzBytes += gz;
+    if (file.endsWith(".js")) {
+      jsFileCount++;
+      if (path.basename(file).startsWith("index-")) {
+        entryGzBytes = gz;
+      }
+    }
+  }
+
+  return {
+    fileCount: files.length,
+    jsFileCount,
+    totalRawKiB: Number((totalRawBytes / 1024).toFixed(2)),
+    totalGzKiB: Number((totalGzBytes / 1024).toFixed(2)),
+    entryGzKiB: Number((entryGzBytes / 1024).toFixed(2)),
+  };
 }
 
 function gzipSizeForPath(urlPathname) {
@@ -54,12 +118,11 @@ async function waitForServer(url, timeoutMs = 15_000) {
 
 function startPreviewServer() {
   const viteBin = path.resolve("node_modules/vite/bin/vite.js");
-  const child = spawn(
+  return spawn(
     process.execPath,
     [viteBin, "preview", "--port", String(PORT), "--strictPort"],
     { stdio: "ignore" },
   );
-  return child;
 }
 
 function median(values) {
@@ -70,23 +133,61 @@ function median(values) {
     : sorted[mid];
 }
 
-async function runSingleColdLoad(browser, runIndex) {
+async function runSingleColdLoad(browser, runIndex, throttle, probe) {
   const context = await browser.newContext({ viewport: VIEWPORT });
   const page = await context.newPage();
   const cdp = await context.newCDPSession(page);
 
   await cdp.send("Network.enable");
   await cdp.send("Network.setCacheDisabled", { cacheDisabled: true });
-  await cdp.send("Network.emulateNetworkConditions", {
-    offline: false,
-    latency: THROTTLE.latencyMs,
-    downloadThroughput: Math.round((THROTTLE.downloadMbps * 1_000_000) / 8),
-    uploadThroughput: Math.round((THROTTLE.uploadMbps * 1_000_000) / 8),
-  });
-  await cdp.send("Emulation.setCPUThrottlingRate", { rate: THROTTLE.cpuRate });
+  if (throttle) {
+    await cdp.send("Network.emulateNetworkConditions", {
+      offline: false,
+      latency: THROTTLE.latencyMs,
+      downloadThroughput: Math.round((THROTTLE.downloadMbps * 1_000_000) / 8),
+      uploadThroughput: Math.round((THROTTLE.uploadMbps * 1_000_000) / 8),
+    });
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: THROTTLE.cpuRate });
+  }
 
   const inflight = new Map();
   const requests = [];
+  let wsConnectedAtMs = null;
+  let wsWelcomeAtMs = null;
+  let wsFirstQuoteAtMs = null;
+  const startMs = performance.now();
+
+  await page.routeWebSocket("**/games/coinflip*", (socket) => {
+    wsConnectedAtMs = Math.round(performance.now() - startMs);
+    const { welcome, balance, open_round, pong, quote, round, acked } =
+      probe.messages;
+    const replies = {
+      hello: welcome,
+      get_balance: balance,
+      get_open_round: open_round,
+      ping: pong,
+      get_quote: {
+        ...quote,
+        expiresAt: new Date(Date.now() + 30_000).toISOString(),
+      },
+      place_round: round,
+      ack_round: acked,
+    };
+    socket.onMessage((payload) => {
+      const request = JSON.parse(String(payload));
+      const reply =
+        request.type === "get_quote"
+          ? { ...replies.get_quote, reqId: request.reqId, bet: request.bet }
+          : { ...replies[request.type], reqId: request.reqId };
+      if (request.type === "hello" && wsWelcomeAtMs === null) {
+        wsWelcomeAtMs = Math.round(performance.now() - startMs);
+      }
+      if (request.type === "get_quote" && wsFirstQuoteAtMs === null) {
+        wsFirstQuoteAtMs = Math.round(performance.now() - startMs);
+      }
+      socket.send(JSON.stringify(reply));
+    });
+  });
 
   cdp.on("Network.requestWillBeSent", (params) => {
     inflight.set(params.requestId, {
@@ -124,7 +225,6 @@ async function runSingleColdLoad(browser, runIndex) {
     });
   });
 
-  const startMs = performance.now();
   await page.goto(BASE_URL, { waitUntil: "domcontentloaded" });
   const canvas = page.locator("canvas");
   await canvas.waitFor({ state: "visible", timeout: 30_000 });
@@ -134,7 +234,22 @@ async function runSingleColdLoad(browser, runIndex) {
   }
   const timeToFirstVisibleCanvasMs = Math.round(performance.now() - startMs);
 
-  // Allow any trailing critical subresources to finish reporting.
+  const flipButton = page.locator("#flip");
+  await flipButton.waitFor({ state: "visible", timeout: 30_000 });
+  await page.waitForFunction(
+    () => {
+      const btn = document.getElementById("flip");
+      return btn instanceof HTMLButtonElement && !btn.disabled;
+    },
+    null,
+    { timeout: 30_000 },
+  );
+  const timeToPlayableMs = Math.round(performance.now() - startMs);
+
+  const criticalGzBytes = requests.reduce((sum, r) => sum + r.gzBytes, 0);
+  const criticalTransferKiBGz = Number((criticalGzBytes / 1024).toFixed(2));
+
+  // Allow any trailing subresources to finish reporting.
   await page.waitForLoadState("networkidle");
   await context.close();
 
@@ -142,13 +257,20 @@ async function runSingleColdLoad(browser, runIndex) {
     (sum, r) => sum + r.transferBytes,
     0,
   );
-  const criticalGzBytes = requests.reduce((sum, r) => sum + r.gzBytes, 0);
-  const criticalTransferKiBGz = Number((criticalGzBytes / 1024).toFixed(2));
+  const totalGzBytes = requests.reduce((sum, r) => sum + r.gzBytes, 0);
+  const totalTransferKiBGz = Number((totalGzBytes / 1024).toFixed(2));
 
   return {
     run: runIndex,
     timeToFirstVisibleCanvasMs,
+    timeToPlayableMs,
+    wsTimingMs: {
+      connected: wsConnectedAtMs,
+      welcome: wsWelcomeAtMs,
+      firstQuote: wsFirstQuoteAtMs,
+    },
     criticalTransferKiBGz,
+    totalTransferKiBGz,
     totalTransferBytes,
     requests,
   };
@@ -158,6 +280,9 @@ async function main() {
   if (!fs.existsSync(DIST_DIR)) {
     throw new Error("Missing dist/ directory; run npm run build first.");
   }
+  const args = parseArgs(process.argv.slice(2));
+  const probe = JSON.parse(fs.readFileSync(PROBE_PATH, "utf8"));
+  const distSummary = summarizeDist();
 
   const server = startPreviewServer();
   let browser;
@@ -167,40 +292,52 @@ async function main() {
     const browserVersion = browser.version();
     const runs = [];
 
-    for (let i = 1; i <= RUN_COUNT; i++) {
-      const result = await runSingleColdLoad(browser, i);
+    for (let i = 1; i <= args.runs; i++) {
+      const result = await runSingleColdLoad(browser, i, args.throttle, probe);
       runs.push(result);
     }
 
-    const times = runs.map((r) => r.timeToFirstVisibleCanvasMs);
-    const existing = fs.existsSync(BASELINE_PATH)
-      ? JSON.parse(fs.readFileSync(BASELINE_PATH, "utf8"))
-      : {};
+    const canvasTimes = runs.map((r) => r.timeToFirstVisibleCanvasMs);
+    const playableTimes = runs.map((r) => r.timeToPlayableMs);
+    const wsQuoteTimes = runs
+      .map((r) => r.wsTimingMs.firstQuote)
+      .filter((v) => typeof v === "number");
 
-    const updated = {
-      ...existing,
-      coldLoad: {
-        measuredAt: new Date().toISOString(),
-        commitSha: getCommitSha(),
-        browser: "msedge",
-        browserVersion,
-        viewport: VIEWPORT,
-        throttle: THROTTLE,
-        summary: {
-          runs: RUN_COUNT,
-          medianTimeToFirstVisibleCanvasMs: median(times),
-          minTimeToFirstVisibleCanvasMs: Math.min(...times),
-          maxTimeToFirstVisibleCanvasMs: Math.max(...times),
-          criticalTransferKiBGz: runs[0].criticalTransferKiBGz,
-        },
-        runs,
+    const measurement = {
+      measuredAt: new Date().toISOString(),
+      commitSha: getCommitSha(),
+      browser: "msedge",
+      browserVersion,
+      viewport: VIEWPORT,
+      throttle: args.throttle ? THROTTLE : null,
+      dist: distSummary,
+      summary: {
+        runs: args.runs,
+        medianTimeToFirstVisibleCanvasMs: median(canvasTimes),
+        minTimeToFirstVisibleCanvasMs: Math.min(...canvasTimes),
+        maxTimeToFirstVisibleCanvasMs: Math.max(...canvasTimes),
+        medianTimeToPlayableMs: median(playableTimes),
+        minTimeToPlayableMs: Math.min(...playableTimes),
+        maxTimeToPlayableMs: Math.max(...playableTimes),
+        medianWsFirstQuoteMs: wsQuoteTimes.length > 0 ? median(wsQuoteTimes) : null,
+        criticalTransferKiBGz: runs[0].criticalTransferKiBGz,
+        totalTransferKiBGz: runs[0].totalTransferKiBGz,
       },
+      runs,
     };
 
-    fs.mkdirSync(path.dirname(BASELINE_PATH), { recursive: true });
-    fs.writeFileSync(BASELINE_PATH, JSON.stringify(updated, null, 2) + "\n");
+    const existing = fs.existsSync(args.outPath)
+      ? JSON.parse(fs.readFileSync(args.outPath, "utf8"))
+      : {};
+
+    const updated = args.label
+      ? { ...existing, [args.label]: measurement }
+      : { ...existing, coldLoad: measurement };
+
+    fs.mkdirSync(path.dirname(args.outPath), { recursive: true });
+    fs.writeFileSync(args.outPath, JSON.stringify(updated, null, 2) + "\n");
     console.log(
-      `Wrote ${BASELINE_PATH} (median TTFVC: ${updated.coldLoad.summary.medianTimeToFirstVisibleCanvasMs} ms, critical: ${updated.coldLoad.summary.criticalTransferKiBGz} KiB gz)`,
+      `Wrote ${args.outPath} [${args.label ?? "coldLoad"}] (median TTFVC: ${measurement.summary.medianTimeToFirstVisibleCanvasMs} ms, playable: ${measurement.summary.medianTimeToPlayableMs} ms, critical: ${measurement.summary.criticalTransferKiBGz} KiB gz, total: ${measurement.summary.totalTransferKiBGz} KiB gz)`,
     );
   } finally {
     if (browser) {

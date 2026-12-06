@@ -101,7 +101,7 @@ export class CompositionRoot {
     this.#random = options.random ?? Math.random;
     this.#stage = new PixiStage(options.stageElement);
     this.#presenter = new PixiCoinPresenter(this.#stage);
-    this.#audio = options.audio ?? new PixiSoundAdapter();
+    this.#audio = options.audio ?? new PixiSoundAdapter({ preload: false });
     this.#loadingBar = options.loadingBarElement
       ? new HtmlLoadingBar(options.loadingBarElement)
       : null;

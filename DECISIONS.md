@@ -89,3 +89,10 @@ Append-only architectural and engineering decisions for the casino coin-flip cha
 - **Why:** First-gesture unlock preserves immediate playability without blocking the first spin; pooled particles avoid GC spikes on win bursts; deterministic angle math keeps Turbo/skip and normal spins visually consistent; responsive CSS adapts `#pixi-container` cleanly across mobile portrait, mobile landscape, and desktop.
 - **Evidence:** Commits `8757af7`, `61803be`; 80 Vitest unit tests, standalone Edge e2e, and 9 real-mock Edge rounds + `#pixi-container` canvas verified across `390x844` portrait (`356x220`), `844x390` landscape (`338x271`), and desktop (`482x360`) with 0 console/page errors.
 - **Revisit:** If M4+ adds multi-game stage switching or Spine/sprite-atlas coin assets.
+
+## D-13 M4 Deferred `@pixi/sound` Loading and 28-Test Playwright Edge E2E Suite
+- **Decision:** Defer `@pixi/sound` loading until the first user gesture and validate M4 with a 28-test Playwright Edge E2E suite and throttled cold-load performance traces.
+- **Alternatives:** Eagerly bundling/importing `@pixi/sound` on initial page load, or relying solely on unit tests and manual browser checks.
+- **Why:** Deferring `@pixi/sound` trims the initial critical-path bundle and speeds up throttled cold playable load (2648 ms / 167.2 KiB gz -> 2382 ms / 159.55 KiB gz) without sacrificing first-gesture audio unlock; the 28-test Playwright Edge suite verifies real browser gameplay, responsiveness, and zero console/page errors.
+- **Evidence:** Commit `9960948`; 93/93 Vitest unit tests, 28/28 Edge E2E tests (0 console/page errors), throttled cold playable median 2382 ms / 159.55 KiB gz (down from 2648 ms / 167.2 KiB gz), and 4 captured screenshots.
+- **Revisit:** If audio preloading requirements change or additional browser targets are added.

@@ -74,6 +74,12 @@ function synthesizeCueBuffer(
   }
 }
 
+/** Options for configuring `PixiSoundAdapter`. */
+export interface PixiSoundAdapterOptions {
+  /** Whether to eagerly import `@pixi/sound` on construction (default `true`). */
+  readonly preload?: boolean;
+}
+
 /**
  * `@pixi/sound` implementation of `AudioPort` with procedural SFX cues,
  * first-gesture WebAudio unlock, mute persistence, and silent fallback.
@@ -88,11 +94,13 @@ export class PixiSoundAdapter implements AudioPort {
   #cuesRegistered = false;
   #destroyed = false;
 
-  constructor() {
+  constructor(options?: PixiSoundAdapterOptions) {
     this.#muted = readPersistedMute();
 
     if (typeof document !== "undefined") {
-      void this.#loadSound();
+      if (options?.preload !== false) {
+        void this.#loadSound();
+      }
       if (typeof document.addEventListener === "function") {
         document.addEventListener(
           "visibilitychange",
