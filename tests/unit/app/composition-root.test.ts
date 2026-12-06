@@ -641,6 +641,8 @@ describe("CompositionRoot M2 heartbeat, visibility, backoff and drop windows", (
         expect(capturedStore!.getState().lastError?.message).toContain(
           String(code),
         );
+        expect(capturedStore!.getState().sessionId).toBeNull();
+        expect(window.sessionStorage.length).toBe(0);
       }
 
       // Manual takeover recovers
@@ -788,6 +790,84 @@ describe("CompositionRoot M2 heartbeat, visibility, backoff and drop windows", (
       0,
     );
     expect(totalPlaceRound).toBe(1);
+
+    await startPromise;
+    root.destroy();
+  });
+
+  it("closes old socket, suspends backoff on visibilitychange, and resumes reconnect after QUOTE_TIMEOUT and REQUEST_TIMEOUT", async () => {
+    const { doc } = setupEnvironment();
+    const { CompositionRoot } =
+      await import("../../../src/app/CompositionRoot.ts");
+    const root = new CompositionRoot({
+      stageElement: { appendChild: vi.fn() } as unknown as HTMLElement,
+      coinStageElement: {} as HTMLElement,
+      random: () => 0.5,
+    });
+
+    const startPromise = root.start();
+    const ws1 = FakeWebSocket.instances[0]!;
+    ws1.dispatchEvent(new Event("open"));
+    sendWelcome(ws1);
+    sendQuote(ws1);
+
+    // 1) QUOTE_TIMEOUT -> visibilitychange (hidden then visible) during backoff
+    capturedStore!.dispatch({ type: "SET_BET", bet: 5 });
+    await vi.advanceTimersByTimeAsync(150);
+    expect(ws1.sent.filter((m) => m.type === "get_quote")).toHaveLength(2);
+
+    await vi.advanceTimersByTimeAsync(8_000);
+    expect(capturedStore!.getState().phase).toBe("Recovering");
+    expect(capturedStore!.getState().connectionGeneration).toBe(1);
+    expect(ws1.close).toHaveBeenCalledOnce();
+
+    // Hide during 250ms backoff -> suspends reconnect_backoff without dropping it
+    await vi.advanceTimersByTimeAsync(100);
+    doc.hidden = true;
+    doc.dispatchEvent(new Event("visibilitychange"));
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(FakeWebSocket.instances).toHaveLength(1);
+    expect(ws1.sent.filter((m) => m.type === "ping")).toHaveLength(0);
+
+    // Foreground -> schedules 2000ms grace reconnect and does not arm heartbeat on old socket
+    doc.hidden = false;
+    doc.dispatchEvent(new Event("visibilitychange"));
+    await vi.advanceTimersByTimeAsync(1_999);
+    expect(FakeWebSocket.instances).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(FakeWebSocket.instances).toHaveLength(2);
+    expect(ws1.sent.filter((m) => m.type === "ping")).toHaveLength(0);
+
+    // 2) REQUEST_TIMEOUT -> visibilitychange (hidden then visible) during backoff
+    const ws2 = FakeWebSocket.instances[1]!;
+    ws2.dispatchEvent(new Event("open"));
+    sendWelcome(ws2, { resumed: true });
+    sendQuote(ws2, "q-2", 5);
+
+    capturedStore!.dispatch({
+      type: "FLIP_REQUESTED",
+      nowMs: Date.now(),
+    });
+    expect(ws2.sent.filter((m) => m.type === "place_round")).toHaveLength(1);
+
+    await vi.advanceTimersByTimeAsync(8_000);
+    expect(capturedStore!.getState().phase).toBe("Recovering");
+    expect(capturedStore!.getState().connectionGeneration).toBe(2);
+    expect(ws2.close).toHaveBeenCalledOnce();
+
+    doc.hidden = true;
+    doc.dispatchEvent(new Event("visibilitychange"));
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(FakeWebSocket.instances).toHaveLength(2);
+    expect(ws2.sent.filter((m) => m.type === "ping")).toHaveLength(0);
+
+    doc.hidden = false;
+    doc.dispatchEvent(new Event("visibilitychange"));
+    await vi.advanceTimersByTimeAsync(1_999);
+    expect(FakeWebSocket.instances).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(FakeWebSocket.instances).toHaveLength(3);
+    expect(ws2.sent.filter((m) => m.type === "ping")).toHaveLength(0);
 
     await startPromise;
     root.destroy();

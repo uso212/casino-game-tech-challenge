@@ -364,6 +364,10 @@ export class CompositionRoot {
         break;
       case "RESUME":
         if (effect.connectionGeneration !== 0) {
+          this.#connected = false;
+          this.#cancelTimer("heartbeat_ping");
+          this.#cancelTimer("heartbeat_pong");
+          this.#socket.close();
           if (this.#isDocumentHidden()) {
             this.#pendingReconnectWhileHidden = true;
             break;
