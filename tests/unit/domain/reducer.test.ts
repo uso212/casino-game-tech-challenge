@@ -1603,7 +1603,7 @@ describe("roundReducer", () => {
     const [retried, retryEffects] = roundReducer(halted, {
       type: "TAKEOVER_REQUESTED",
     });
-    expect(retried.ackRecoveryRoundId).toBeNull();
+    expect(retried.ackRecoveryRoundId).toBe("r-stuck");
     expect(retried.ackRecoveryAttempts).toBe(0);
     expect(retryEffects).toEqual([
       { type: "CANCEL_TIMER", id: "quote_deadline" },
@@ -1658,7 +1658,7 @@ describe("roundReducer", () => {
     });
     expect(retried.phase).toBe("Recovering");
     expect(retried.connectionGeneration).toBe(1);
-    expect(retried.ackRecoveryRoundId).toBeNull();
+    expect(retried.ackRecoveryRoundId).toBe("r-stuck");
     expect(retried.ackRecoveryAttempts).toBe(0);
     expect(retried.lastError).toBeNull();
     expect(retryEffects).toEqual([
@@ -2217,6 +2217,191 @@ describe("roundReducer", () => {
     expect(welcomed.phase).toBe("Presenting");
     expect(welcomed.balance).toBe(95);
     expect(welcomed.activeRound?.id).toBe("round-1");
+  });
+
+  it("retains ackRecoveryRoundId across TAKEOVER_REQUESTED so repeated hello timeouts stop at manual Retry after 3 attempts", () => {
+    const exhausted: RoundState = {
+      ...createInitialRoundState({ sessionId: "sess-1", bet: 5 }),
+      phase: "Recovering",
+      balance: 95,
+      connectionGeneration: 0,
+      requestGeneration: 5,
+      ackRecoveryRoundId: "r-stuck",
+      ackRecoveryAttempts: 4,
+      lastError: {
+        code: "INTERNAL",
+        message: "Unable to confirm round settlement. Retry to reconnect.",
+      },
+    };
+
+    const [retried] = roundReducer(exhausted, { type: "TAKEOVER_REQUESTED" });
+    expect(retried.phase).toBe("Recovering");
+    expect(retried.connectionGeneration).toBe(1);
+    expect(retried.ackRecoveryRoundId).toBe("r-stuck");
+    expect(retried.ackRecoveryAttempts).toBe(0);
+    expect(retried.lastError).toBeNull();
+
+    let state = retried;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      const [opened] = roundReducer(state, {
+        type: "SOCKET_OPENED",
+        connectionGeneration: state.connectionGeneration,
+      });
+      const [timedOut, timeoutEffects] = roundReducer(opened, {
+        type: "REQUEST_TIMEOUT",
+        requestGeneration: opened.requestGeneration,
+      });
+      expect(timedOut.phase).toBe("Recovering");
+      expect(timedOut.ackRecoveryRoundId).toBe("r-stuck");
+      expect(timedOut.ackRecoveryAttempts).toBe(attempt);
+      expect(
+        timeoutEffects.some((effect) => effect.type === "RESUME"),
+      ).toBe(true);
+      state = timedOut;
+    }
+
+    const [openedFourth] = roundReducer(state, {
+      type: "SOCKET_OPENED",
+      connectionGeneration: state.connectionGeneration,
+    });
+    const [halted, haltedEffects] = roundReducer(openedFourth, {
+      type: "REQUEST_TIMEOUT",
+      requestGeneration: openedFourth.requestGeneration,
+    });
+    expect(halted.phase).toBe("Recovering");
+    expect(halted.ackRecoveryRoundId).toBe("r-stuck");
+    expect(halted.ackRecoveryAttempts).toBe(4);
+    expect(halted.lastError).toEqual({
+      code: "INTERNAL",
+      message: "Unable to confirm round settlement. Retry to reconnect.",
+    });
+    expect(haltedEffects.some((effect) => effect.type === "RESUME")).toBe(
+      false,
+    );
+  });
+
+  it("transitions immediately to fenced Recovering on SESSION_REPLACED and ignores subsequent QUOTE_CHANGED and ROUND_RECEIVED", () => {
+    const idleState: RoundState = {
+      ...createInitialRoundState({ sessionId: "sess-1", bet: 5 }),
+      phase: "Idle",
+      balance: 100,
+      connectionGeneration: 0,
+      requestGeneration: 2,
+      pendingQuoteReqId: "quote-0-2",
+      quoteRefreshQueued: true,
+      quote: {
+        quoteId: "q-1",
+        bet: 5,
+        multiplier: 1.98,
+        expiresAtMs: 99_999,
+      },
+      submittedQuoteMultiplier: 1.98,
+      isSlow: true,
+    };
+
+    const [replacedIdle, idleEffects] = roundReducer(idleState, {
+      type: "SESSION_REPLACED",
+      connectionGeneration: 0,
+    });
+    expect(replacedIdle.phase).toBe("Recovering");
+    expect(replacedIdle.sessionReplaced).toBe(true);
+    expect(replacedIdle.connectionGeneration).toBe(1);
+    expect(replacedIdle.requestGeneration).toBe(3);
+    expect(replacedIdle.pendingReqId).toBeNull();
+    expect(replacedIdle.pendingQuoteReqId).toBeNull();
+    expect(replacedIdle.quoteRefreshQueued).toBe(false);
+    expect(replacedIdle.quote).toBeNull();
+    expect(replacedIdle.submittedQuoteMultiplier).toBeNull();
+    expect(replacedIdle.isSlow).toBe(false);
+    expect(idleEffects).toEqual([
+      { type: "CANCEL_TIMER", id: "slow_hint" },
+      { type: "CANCEL_TIMER", id: "mutation_deadline" },
+      { type: "CANCEL_TIMER", id: "quote_debounce" },
+      { type: "CANCEL_TIMER", id: "quote_deadline" },
+    ]);
+
+    const [afterQuote, quoteEffects] = roundReducer(replacedIdle, {
+      type: "QUOTE_CHANGED",
+      quoteId: "q-1",
+      bet: 5,
+      multiplier: 1.95,
+      connectionGeneration: 0,
+    });
+    expect(afterQuote).toBe(replacedIdle);
+    expect(quoteEffects).toEqual([]);
+
+    const requestingState: RoundState = {
+      ...createInitialRoundState({ sessionId: "sess-1", bet: 5 }),
+      phase: "Requesting",
+      balance: 100,
+      connectionGeneration: 0,
+      requestGeneration: 2,
+      pendingReqId: "round-0-2",
+    };
+    const [replacedReq] = roundReducer(requestingState, {
+      type: "SESSION_REPLACED",
+      connectionGeneration: 0,
+    });
+    const [afterRound, roundEffects] = roundReducer(replacedReq, {
+      type: "ROUND_RECEIVED",
+      reqId: "round-0-2",
+      round: makeRound({ id: "r-late" }),
+      balance: 95,
+      connectionGeneration: 0,
+      requestGeneration: 2,
+    });
+    expect(afterRound).toBe(replacedReq);
+    expect(roundEffects).toEqual([]);
+
+    const presentingState: RoundState = {
+      ...createInitialRoundState({ sessionId: "sess-1", bet: 5 }),
+      phase: "Presenting",
+      balance: 95,
+      connectionGeneration: 0,
+      requestGeneration: 2,
+      activeRound: makeRound({ id: "r-active" }),
+      activePlaybackToken: "0:2:r-active",
+    };
+    const [, presentingEffects] = roundReducer(presentingState, {
+      type: "SESSION_REPLACED",
+      connectionGeneration: 0,
+    });
+    expect(presentingEffects).toContainEqual({ type: "CANCEL_PRESENTATION" });
+  });
+
+  it("clears lastError on ACKED_RECEIVED so repriceNotice remains intact after ack recovery settlement", () => {
+    const acknowledging: RoundState = {
+      ...createInitialRoundState({ sessionId: "sess-1", bet: 5 }),
+      phase: "Acknowledging",
+      balance: 95,
+      connectionGeneration: 1,
+      requestGeneration: 4,
+      pendingReqId: "ack-1-4",
+      activeRound: makeRound({
+        id: "r-reprice",
+        multiplier: 1.92,
+        payout: 9.6,
+        state: "pending_ack",
+      }),
+      repriceNotice: { from: 1.98, to: 1.92 },
+      ackRecoveryRoundId: "r-reprice",
+      ackRecoveryAttempts: 1,
+      lastError: { code: "INTERNAL", message: "Request timed out" },
+    };
+
+    const [settled] = roundReducer(acknowledging, {
+      type: "ACKED_RECEIVED",
+      reqId: "ack-1-4",
+      roundId: "r-reprice",
+      balance: 104.6,
+      connectionGeneration: 1,
+      requestGeneration: 4,
+    });
+    expect(settled.phase).toBe("Settled");
+    expect(settled.lastError).toBeNull();
+    expect(settled.repriceNotice).toEqual({ from: 1.98, to: 1.92 });
+    expect(settled.ackRecoveryRoundId).toBeNull();
+    expect(settled.ackRecoveryAttempts).toBe(0);
   });
 });
 

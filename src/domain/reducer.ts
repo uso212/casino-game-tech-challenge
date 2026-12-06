@@ -843,6 +843,7 @@ export const roundReducer: RoundReducer = (
         isSlow: false,
         ackRecoveryRoundId: null,
         ackRecoveryAttempts: 0,
+        lastError: null,
         activeRound: {
           ...state.activeRound,
           state: "acked",
@@ -1135,18 +1136,30 @@ export const roundReducer: RoundReducer = (
       if (event.connectionGeneration !== state.connectionGeneration) {
         return [state, []];
       }
+      const effects: Effect[] = [
+        { type: "CANCEL_TIMER", id: "slow_hint" },
+        { type: "CANCEL_TIMER", id: "mutation_deadline" },
+        { type: "CANCEL_TIMER", id: "quote_debounce" },
+        { type: "CANCEL_TIMER", id: "quote_deadline" },
+      ];
+      if (state.phase === "Presenting") {
+        effects.push({ type: "CANCEL_PRESENTATION" });
+      }
       return [
         {
           ...state,
+          phase: "Recovering",
           sessionReplaced: true,
+          connectionGeneration: state.connectionGeneration + 1,
+          requestGeneration: state.requestGeneration + 1,
           pendingReqId: null,
+          pendingQuoteReqId: null,
+          quoteRefreshQueued: false,
+          quote: null,
+          submittedQuoteMultiplier: null,
           isSlow: false,
         },
-        [
-          { type: "CANCEL_TIMER", id: "slow_hint" },
-          { type: "CANCEL_TIMER", id: "mutation_deadline" },
-          { type: "CANCEL_TIMER", id: "quote_debounce" },
-        ],
+        effects,
       ];
     }
 
@@ -1165,7 +1178,7 @@ export const roundReducer: RoundReducer = (
           quote: null,
           submittedQuoteMultiplier: null,
           isSlow: false,
-          ackRecoveryRoundId: null,
+          ackRecoveryRoundId: state.ackRecoveryRoundId,
           ackRecoveryAttempts: 0,
           sessionReplaced: false,
           lastError: null,

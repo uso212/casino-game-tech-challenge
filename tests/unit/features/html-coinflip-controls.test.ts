@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { RoundEvent, RoundState } from "../../../src/contracts/index.ts";
-import { createInitialRoundState } from "../../../src/domain/index.ts";
+import {
+  createInitialRoundState,
+  roundReducer,
+} from "../../../src/domain/index.ts";
 import { HtmlCoinflipControls } from "../../../src/features/coinflip/HtmlCoinflipControls.ts";
 
 interface StubElement {
@@ -114,6 +117,74 @@ describe("HtmlCoinflipControls", () => {
       { type: "RETRY_QUOTE" },
       { type: "TAKEOVER_REQUESTED" },
     ]);
+
+    controls.destroy();
+  });
+
+  it("keeps repriceNotice visible in status after ACKED_RECEIVED clears prior recovery error", () => {
+    const elements: Record<string, StubElement> = {
+      "pick-heads": makeStubElement(),
+      "pick-tails": makeStubElement(),
+      bet: makeStubElement("5"),
+      flip: makeStubElement(),
+      turbo: makeStubElement(),
+      takeover: makeStubElement(),
+      balance: makeStubElement(),
+      quote: makeStubElement(),
+      result: makeStubElement(),
+      "round-status": makeStubElement(),
+    };
+
+    globalThis.document = {
+      getElementById: (id: string) => elements[id] ?? null,
+      querySelectorAll: () => [],
+    } as unknown as Document;
+
+    const acknowledging: RoundState = {
+      ...createInitialRoundState({ sessionId: "sess-1", bet: 5 }),
+      phase: "Acknowledging",
+      balance: 95,
+      connectionGeneration: 1,
+      requestGeneration: 4,
+      pendingReqId: "ack-1-4",
+      activeRound: {
+        id: "r-reprice",
+        pick: "heads",
+        bet: 5,
+        multiplier: 1.92,
+        outcome: "heads",
+        result: "win",
+        payout: 9.6,
+        state: "pending_ack",
+      },
+      repriceNotice: { from: 1.98, to: 1.92 },
+      ackRecoveryRoundId: "r-reprice",
+      ackRecoveryAttempts: 1,
+      lastError: { code: "INTERNAL", message: "Request timed out" },
+    };
+
+    const [settled] = roundReducer(acknowledging, {
+      type: "ACKED_RECEIVED",
+      reqId: "ack-1-4",
+      roundId: "r-reprice",
+      balance: 104.6,
+      connectionGeneration: 1,
+      requestGeneration: 4,
+    });
+
+    const controls = new HtmlCoinflipControls(
+      {
+        getState: () => settled,
+        subscribe: () => () => undefined,
+        dispatch: () => undefined,
+      },
+      { now: () => 0, setTimeout: vi.fn(), clearTimeout: vi.fn() } as never,
+    );
+
+    controls.render(settled);
+    expect(elements["round-status"].textContent).toBe(
+      "Multiplier changed from 1.98x to 1.92x",
+    );
 
     controls.destroy();
   });
