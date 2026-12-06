@@ -6,7 +6,7 @@ Append-only architectural and engineering decisions for the casino coin-flip cha
 - **Decision:** Use Vite + TypeScript + PixiJS v8 exclusively for the coin stage and particle presentation (HTML/CSS for HUD/controls); prune unused heavy dependencies (`@pixi/3d`, `@esotericsoftware/spine-pixi-v8`, `pixi-filters`, `@pixi/devtools` in production) and optimize PixiJS startup rather than introducing any non-PixiJS fallback.
 - **Alternatives:** CSS-only 3D coin fallback when PixiJS cold-start dominates throttled traces.
 - **Why:** PixiJS is an explicit job-description requirement; effort must go into pruning and optimizing the PixiJS bundle/initialization rather than replacing it. (See `AI-01`.)
-- **Evidence:** `TODO(evidence)` — M0 dependency pruning diff and cold-load trace.
+- **Evidence:** `tests/fixtures/baseline.json` (total JS 489.94 -> 154.31 KiB gz, entry 114.81 -> 3.22 KiB gz, 68.5% reduction; commit `e620367`) and Edge cold-load trace (`6b0d9ec`).
 - **Revisit:** Never for core stack; revisit only which PixiJS sub-modules or texture formats are needed as features grow.
 
 ## D-02 Architecture for 1–10k Concurrent Users & Multi-Load Resilience
@@ -33,3 +33,38 @@ Append-only architectural and engineering decisions for the casino coin-flip cha
 - **Why:** Splitting `domain/` (zero Pixi/DOM) from `engine/` eliminates import ambiguity, keeps Vitest round tests fast and deterministic, preserves `enter`/`update`/`exit` where it shines (Pixi Ticker animations), and prevents mobile `0×0` canvas or mid-`init()` unmount races. (See `AI-03`.)
 - **Evidence:** `TODO(evidence)` — M1 `src/` scaffolding, `CompositionRoot` unit/E2E teardown check, and `ARCHITECTURE.md` pattern table.
 - **Revisit:** Only if a future multi-game shell needs separate workspace packages.
+
+## D-05 Prune `@pixi/ui` Alongside Heavy Pixi Add-ons; HTML/CSS Controls
+- **Decision:** Drop `@pixi/ui` in addition to `@pixi/3d`, `@esotericsoftware/spine-pixi-v8`, `pixi-filters`, and `@pixi/devtools`, keeping HUD and bet controls in HTML/CSS while PixiJS renders the coin stage.
+- **Alternatives:** Keep `@pixi/ui` for canvas-rendered buttons and HUD widgets.
+- **Why:** Pruning `@pixi/ui` and the unused Pixi add-ons cut total JS from 489.94 KiB gz to 154.31 KiB gz (entry 114.81 -> 3.22 KiB gz, 68.5% reduction) and keeps responsive mobile controls accessible and crisp in HTML/CSS.
+- **Evidence:** `tests/fixtures/baseline.json` (`before`/`after`/`savings`), `package.json`, commit `e620367`.
+- **Revisit:** Only if a future game requires complex canvas-only HUD widgets.
+
+## D-06 Pure TS Contracts, Reducer Signature, Closed Timers, and Generation Fencing
+- **Decision:** Keep `src/contracts/` pure TypeScript (enforced by a purity test including nested files), type the round reducer as `(state, event) => [nextState, effects[]]`, constrain timers to a closed `RoundTimerId` union, split `betGeneration` and `requestGeneration` alongside `connectionGeneration`, and track `pendingReqId` in state.
+- **Alternatives:** Untyped string timer IDs, a single shared generation counter, or allowing DOM/Pixi/WebSocket imports in `src/contracts/`.
+- **Why:** Splitting `betGeneration` from `requestGeneration` prevents quote/bet races from cancelling unrelated requests, `pendingReqId` + `connectionGeneration` fence stale responses across reconnects, and the closed `RoundTimerId` union prevents timer-key typos.
+- **Evidence:** `src/contracts/`, purity test (`4bbd3c4`, `61a5517`), round 1 & 2 review fixes (`3cf8a6a`, `4626c7f`).
+- **Revisit:** Only if new contract modules require additional effect or timer variants.
+
+## D-07 Distinct `RESUME` / `TAKEOVER` Intents and Token-Fenced `SKIP_PLAYBACK`
+- **Decision:** Model `RESUME` (reuse saved `sessionId`) and `TAKEOVER` (replace live socket after `4009` / `session_replaced`) as distinct connection intents, and fence `SKIP_PLAYBACK` with a playback token for single completion.
+- **Alternatives:** A single generic reconnect intent or boolean `isSkipping` flag.
+- **Why:** Distinguishing `RESUME` from `TAKEOVER` avoids accidental session hijacks on normal reconnects while allowing explicit user takeover after `session_replaced`; token-fencing `SKIP_PLAYBACK` guarantees Turbo/skip cannot double-complete a round.
+- **Evidence:** `src/contracts/` and contracts walkthrough test (commit `4626c7f`).
+- **Revisit:** If the server protocol changes `4009` / `session_replaced` semantics.
+
+## D-08 Cold-Load Measurement Method and Mock Probe Coverage
+- **Decision:** Measure cold-load performance in Microsoft Edge via CDP throttling (1.6 Mbps down / 0.75 Mbps up, 150 ms RTT, 4x CPU) across 5 cold runs, and validate protocol shapes with an automated mock probe covering `4001`, `4002`, `4004`, `4009`, and the `1011` drop.
+- **Alternatives:** Unthrottled localhost loads or manual one-off WebSocket checks.
+- **Why:** Throttled 5-run medians (1663 ms to first visible canvas, 111.01 KiB gz critical transfer) establish a reproducible mobile baseline; the mock probe verifies real server error codes and drops, while `quote_changed` remains unobserved because mock tier shifts are rare.
+- **Evidence:** `tests/fixtures/baseline.json` (`coldLoad`), `tests/fixtures/mock-probe.json`, commits `6b0d9ec`, `09db758`, `0499218`.
+- **Revisit:** When `quote_changed` is observed or if target mobile network profiles change.
+
+## D-09 Contracts Review Gate with Walkthrough Test
+- **Decision:** Require an independent contracts review gate backed by an executable walkthrough test before moving from M0 contracts to M1 implementation.
+- **Alternatives:** Paper-only contract review without a walkthrough test.
+- **Why:** Two independent reviews caught major gaps (missing open-round event, Turbo/playback token, generation/`reqId`/`session_replaced` handling, `SocketPort.onOpen`, skip effect, reconnect intent, cold-load trace) that were only caught when traced end-to-end.
+- **Evidence:** Contracts walkthrough test (`4626c7f`) and `AI-04`, `AI-05`.
+- **Revisit:** Keep for all future milestone contract changes.

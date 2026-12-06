@@ -8,6 +8,7 @@ export default defineConfig({
   reporter: "list",
   use: {
     baseURL: "http://localhost:4173",
+    channel: "msedge",
     trace: "on-first-retry",
   },
   projects: [

@@ -28,3 +28,39 @@ Append-only log of AI proposals, dispositions (`kept` | `changed` | `rejected`),
 - **Why:** Keeps `src/domain/` testable in Node/Vitest without DOM or WebSocket mocks while unifying the skill and plan before M0 scaffolding.
 - **Verification:** Updated `plan/SOLUTION.md` and `.agents/skills/pixi-architecture/SKILL.md` match on topology, state machine split, Observer/EventBus boundary, and PixiJS v8 async `init()`.
 - **Related D-##:** `D-04`
+
+## AI-04 Independent Review R0 of Fixer's First Contract Draft
+- **Tool:** Independent reviewer R0 (Antigravity / Neon)
+- **Prompt/context:** Review of Fixer's initial `src/contracts/` draft before M1 implementation.
+- **Proposed:** Initial contract types and reducer signatures.
+- **Disposition:** `changed`
+- **Why:** Reviewer R0 identified 4 major gaps: missing open-round event, missing Turbo/playback token, incomplete generation/`reqId`/`session_replaced` fencing, and missing `SocketPort.onOpen`.
+- **Verification:** Gaps addressed in commit `3cf8a6a` and covered by the contracts walkthrough test (`4626c7f`).
+- **Related D-##:** `D-06`, `D-09`
+
+## AI-05 Second Independent Review R0b of Contracts & Cold-Load Trace
+- **Tool:** Independent reviewer R0b (Codex / Sol)
+- **Prompt/context:** Follow-up review of updated M0 contracts and baseline artifacts.
+- **Proposed:** Updated contracts after R0 fixes.
+- **Disposition:** `changed`
+- **Why:** Reviewer R0b identified 3 major gaps: missing skip effect, unclear reconnect intent (`RESUME` vs `TAKEOVER`), and missing throttled cold-load trace.
+- **Verification:** Walkthrough test (`4626c7f`), cold-load trace (`6b0d9ec`), and T0b/T0c tester PASS.
+- **Related D-##:** `D-07`, `D-08`, `D-09`
+
+## AI-06 Fixer's `npm ci` Lockfile Failure Report Rejected as Repo Bug
+- **Tool:** Fixer worker
+- **Prompt/context:** Fixer reported that `npm ci` failed on the committed `package-lock.json`.
+- **Proposed:** Treat `package-lock.json` as broken in the repository.
+- **Disposition:** `rejected`
+- **Why:** The tester proved `npm ci` succeeds on the committed lockfile; the failure's root cause was isolated to the Fixer's own worktree.
+- **Verification:** Tester `npm ci` run passed on the committed lockfile.
+- **Related D-##:** `D-03`
+
+## AI-07 Model Fallback from Claude via `agy` to Hydrogen
+- **Tool:** Orca worker start helper (`agy`)
+- **Prompt/context:** Dispatching a worker with Claude via `agy`.
+- **Proposed:** Launch worker with Claude model via `agy`.
+- **Disposition:** `changed`
+- **Why:** The start helper refused Claude via `agy` (unknown model family), so Gemini 4 Hydrogen was used instead.
+- **Verification:** Worker launched and completed on Hydrogen.
+- **Related D-##:** `D-09`
