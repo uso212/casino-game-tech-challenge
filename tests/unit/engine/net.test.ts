@@ -169,6 +169,9 @@ describe("SessionStorageAdapter", () => {
         unavailable,
       ).read(),
     ).toBeNull();
+
+    adapter.clear();
+    expect(adapter.read()).toBeNull();
   });
 });
 

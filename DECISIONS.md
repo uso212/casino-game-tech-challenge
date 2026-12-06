@@ -75,3 +75,10 @@ Append-only architectural and engineering decisions for the casino coin-flip cha
 - **Why:** Isolating domain/engine/composition boundaries early keeps state transitions deterministic and unit-testable, while `TextPresenter` lets us verify real browser WebSocket settlement end-to-end without waiting on M3 PixiJS art/animation.
 - **Evidence:** Commits `64e9681`, `2e8b324`, `b27c7cd`; 28 Vitest unit tests, 4 Edge e2e cases, and 2 live mock rounds with 1 placement and 0 console/page errors.
 - **Revisit:** M3 when `TextPresenter` is replaced by the PixiJS coin presenter.
+
+## D-11 M2 Heartbeat, Jittered Reconnect, Terminal Close Codes, and Drop-Window Verification
+- **Decision:** Implement M2 connection resilience with a 10 s heartbeat interval / 5 s pong timeout using any-frame liveness plus a `visibilitychange` grace window, full-jitter exponential backoff (500 ms–15 s), terminal close-code handling (`4001`, `4004`, `4009`), and drop-window recovery verification.
+- **Alternatives:** Fixed-interval reconnects without jitter, pong-only liveness without `visibilitychange` grace, or treating all WebSocket close codes as transient.
+- **Why:** Any-frame liveness avoids false timeouts while active traffic is flowing, `visibilitychange` grace prevents backgrounded mobile tabs from spuriously dropping, full-jitter backoff (500 ms–15 s) avoids thundering-herd reconnects, and terminal close codes (`4001`, `4004`, `4009`) route directly to session reset or manual takeover instead of futile retries.
+- **Evidence:** Commit `58ed68d`; 74 Vitest unit tests, standalone Edge e2e, and live fault-enabled mock forced-disconnect recovery tests with 1 `place_round` per round and 0 console/page errors.
+- **Revisit:** If server heartbeat intervals, close-code semantics, or mobile backgrounding behavior change.

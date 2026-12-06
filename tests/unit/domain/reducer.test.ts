@@ -792,9 +792,7 @@ describe("roundReducer", () => {
     expect(welcomed.phase).toBe("Idle");
     expect(welcomed.quote).toBeNull();
     expect(welcomed.pendingQuoteReqId).toMatch(/^quote-1-0-\d+$/);
-    expect(
-      welcomeEffects.some((e) => e.type === "SEND_MESSAGE"),
-    ).toBe(true);
+    expect(welcomeEffects.some((e) => e.type === "SEND_MESSAGE")).toBe(true);
 
     const nowMs = Date.parse("2026-12-06T00:00:00.000Z");
     const [blockedFlip, blockedEffects] = roundReducer(welcomed, {
@@ -888,19 +886,16 @@ describe("roundReducer", () => {
       type: "SOCKET_OPENED",
       connectionGeneration: 0,
     });
-    const [welcomed, welcomeEffects] = roundReducer(
-      opened,
-      {
-        type: "WELCOME_RECEIVED",
-        reqId: "hello-0",
-        sessionId: "sess-1",
-        balance: 100,
-        openRound: null,
-        resumed: false,
-        connectionGeneration: 0,
-        requestGeneration: 0,
-      },
-    );
+    const [welcomed, welcomeEffects] = roundReducer(opened, {
+      type: "WELCOME_RECEIVED",
+      reqId: "hello-0",
+      sessionId: "sess-1",
+      balance: 100,
+      openRound: null,
+      resumed: false,
+      connectionGeneration: 0,
+      requestGeneration: 0,
+    });
     expect(welcomed.pendingQuoteReqId).toBe("quote-0-0-1");
     expect(welcomed.quoteRefreshQueued).toBe(false);
     expect(welcomeEffects).toEqual([
@@ -1544,8 +1539,7 @@ describe("roundReducer", () => {
       expect(state.ackRecoveryRoundId).toBe("r-stuck");
       expect(state.ackRecoveryAttempts).toBe(attempt);
       const openMsg = effects.find(
-        (e) =>
-          e.type === "SEND_MESSAGE" && e.message.type === "get_open_round",
+        (e) => e.type === "SEND_MESSAGE" && e.message.type === "get_open_round",
       );
       expect(openMsg).toBeDefined();
       emittedOpenRounds.push(
@@ -1742,10 +1736,13 @@ describe("roundReducer", () => {
   });
 
   it("gates QUOTE_CHANGED on completed handshake and emits only one get_quote after WELCOME_RECEIVED", () => {
-    const [opened, openEffects] = roundReducer(createInitialRoundState({ bet: 5 }), {
-      type: "SOCKET_OPENED",
-      connectionGeneration: 0,
-    });
+    const [opened, openEffects] = roundReducer(
+      createInitialRoundState({ bet: 5 }),
+      {
+        type: "SOCKET_OPENED",
+        connectionGeneration: 0,
+      },
+    );
     expect(opened.pendingReqId).toBe("hello-0");
     expect(openEffects).toEqual([
       {
@@ -2254,9 +2251,9 @@ describe("roundReducer", () => {
       expect(timedOut.phase).toBe("Recovering");
       expect(timedOut.ackRecoveryRoundId).toBe("r-stuck");
       expect(timedOut.ackRecoveryAttempts).toBe(attempt);
-      expect(
-        timeoutEffects.some((effect) => effect.type === "RESUME"),
-      ).toBe(true);
+      expect(timeoutEffects.some((effect) => effect.type === "RESUME")).toBe(
+        true,
+      );
       state = timedOut;
     }
 
@@ -2623,5 +2620,73 @@ describe("createRoundStore", () => {
     unsubscribe();
     store.dispatch({ type: "SELECT_PICK", pick: "tails" });
     expect(observedStates).toHaveLength(2);
+  });
+
+  it("handles HEARTBEAT_TIMEOUT across Idle and Presenting and ignores stale generations", () => {
+    const idleState = createInitialRoundState({ sessionId: "sess-hb" });
+    const [nextIdle, idleEffects] = roundReducer(idleState, {
+      type: "HEARTBEAT_TIMEOUT",
+      connectionGeneration: 0,
+    });
+    expect(nextIdle.phase).toBe("Recovering");
+    expect(nextIdle.connectionGeneration).toBe(1);
+    expect(nextIdle.lastError?.message).toBe("Connection timed out");
+    expect(idleEffects).toContainEqual({
+      type: "RESUME",
+      sessionId: "sess-hb",
+      connectionGeneration: 1,
+    });
+
+    const [ignored, ignoredEffects] = roundReducer(nextIdle, {
+      type: "HEARTBEAT_TIMEOUT",
+      connectionGeneration: 0,
+    });
+    expect(ignored).toBe(nextIdle);
+    expect(ignoredEffects).toEqual([]);
+
+    const presentingState: RoundState = {
+      ...createInitialRoundState({ sessionId: "sess-hb" }),
+      phase: "Presenting",
+      activeRound: makeRound({ id: "r-hb" }),
+      activePlaybackToken: "pb-0-1-r-hb",
+    };
+    const [nextPresenting, presentingEffects] = roundReducer(presentingState, {
+      type: "HEARTBEAT_TIMEOUT",
+      connectionGeneration: 0,
+    });
+    expect(nextPresenting.phase).toBe("Recovering");
+    expect(presentingEffects[0]).toEqual({ type: "CANCEL_PRESENTATION" });
+    expect(presentingEffects).toContainEqual({
+      type: "RESUME",
+      sessionId: "sess-hb",
+      connectionGeneration: 1,
+    });
+  });
+
+  it("stops auto-reconnecting on terminal close codes 4001 and 4004 and surfaces actionable error", () => {
+    for (const code of [4001, 4004] as const) {
+      const initial = createInitialRoundState({ sessionId: "sess-term" });
+      const [nextState, effects] = roundReducer(initial, {
+        type: "SOCKET_DISCONNECTED",
+        code,
+        connectionGeneration: 0,
+      });
+      expect(nextState.phase).toBe("Recovering");
+      expect(nextState.sessionId).toBeNull();
+      expect(nextState.sessionReplaced).toBe(false);
+      expect(nextState.lastError?.code).toBe("INTERNAL");
+      expect(nextState.lastError?.message).toContain(String(code));
+      expect(effects.some((e) => e.type === "RESUME")).toBe(false);
+
+      const [retried, retryEffects] = roundReducer(nextState, {
+        type: "TAKEOVER_REQUESTED",
+      });
+      expect(retried.lastError).toBeNull();
+      expect(retryEffects).toContainEqual({
+        type: "TAKEOVER",
+        sessionId: null,
+        connectionGeneration: 1,
+      });
+    }
   });
 });

@@ -20,12 +20,28 @@ import {
   TextPresenter,
 } from "../features/coinflip/index.ts";
 
-const RECONNECT_DELAY_MS = 1000;
+const RECONNECT_BASE_MS = 500;
+const RECONNECT_CAP_MS = 15_000;
+const HEARTBEAT_PING_MS = 10_000;
+const HEARTBEAT_PONG_MS = 5_000;
+const FOREGROUND_GRACE_MS = 2_000;
+const TERMINAL_CLOSE_CODES = new Set([4001, 4004, 4009]);
+
+/** Computes full-jitter exponential backoff delay in `[0, min(cap, base * 2^attempt))`. */
+export function computeBackoffDelayMs(
+  attempt: number,
+  random: () => number = Math.random,
+): number {
+  const maxDelay = Math.min(RECONNECT_CAP_MS, RECONNECT_BASE_MS * 2 ** attempt);
+  const sample = Math.min(Math.max(random(), 0), 1 - Number.EPSILON);
+  return Math.floor(sample * maxDelay);
+}
 
 /** DOM elements used to bootstrap the game. */
 export interface CompositionRootOptions {
   readonly stageElement: HTMLElement;
   readonly coinStageElement: HTMLElement;
+  readonly random?: () => number;
 }
 
 interface RequestContext {
@@ -47,6 +63,7 @@ const REPLY_TYPES: Record<ClientMessage["type"], ServerMessage["type"]> = {
 /** Wires the round store to browser services and owns their lifecycle. */
 export class CompositionRoot {
   readonly #stageElement: HTMLElement;
+  readonly #random: () => number;
   readonly #clock = new BrowserClockPort();
   readonly #socket = new BrowserWebSocketPort();
   readonly #sessions = new SessionStorageAdapter(
@@ -67,10 +84,14 @@ export class CompositionRoot {
   #controls: HtmlCoinflipControls | null = null;
   #unsubscribe: (() => void) | undefined;
   #scheduledQuote: QuoteSnapshot | null = null;
+  #connected = false;
+  #reconnectAttempt = 0;
+  #pendingReconnectWhileHidden = false;
   #destroyed = false;
 
   constructor(options: CompositionRootOptions) {
     this.#stageElement = options.stageElement;
+    this.#random = options.random ?? Math.random;
     this.#presenter = new TextPresenter(options.coinStageElement, this.#clock);
   }
 
@@ -99,8 +120,21 @@ export class CompositionRoot {
         state.sessionId !== this.#sessions.read()
       ) {
         this.#sessions.write(state.sessionId);
+      } else if (
+        state.sessionId === null &&
+        state.phase === "Recovering" &&
+        state.lastError !== null &&
+        this.#sessions.read() !== null
+      ) {
+        this.#sessions.clear();
       }
     });
+    if (
+      typeof document !== "undefined" &&
+      typeof document.addEventListener === "function"
+    ) {
+      document.addEventListener("visibilitychange", this.#onVisibilityChange);
+    }
     this.#socket.onOpen((info) =>
       this.#store.dispatch({ type: "SOCKET_OPENED", ...info }),
     );
@@ -110,6 +144,13 @@ export class CompositionRoot {
     this.#socket.onClose(({ code, connectionGeneration }) => {
       if (connectionGeneration !== this.#store.getState().connectionGeneration)
         return;
+      this.#connected = false;
+      this.#cancelTimer("heartbeat_ping");
+      this.#cancelTimer("heartbeat_pong");
+      if (TERMINAL_CLOSE_CODES.has(code)) {
+        this.#pendingReconnectWhileHidden = false;
+        this.#cancelTimer("reconnect_backoff");
+      }
       this.#cancelPresentation();
       this.#store.dispatch({
         type: "SOCKET_DISCONNECTED",
@@ -163,6 +204,10 @@ export class CompositionRoot {
   #receive(message: ServerMessage, connectionGeneration: number): void {
     const state = this.#store.getState();
     if (connectionGeneration !== state.connectionGeneration) return;
+
+    if (this.#connected && message.type !== "session_replaced") {
+      this.#recordInboundLiveness();
+    }
 
     const reqId = "reqId" in message ? message.reqId : undefined;
     const context = reqId === undefined ? undefined : this.#requests.get(reqId);
@@ -253,6 +298,11 @@ export class CompositionRoot {
         };
         break;
       case "session_replaced":
+        this.#connected = false;
+        this.#pendingReconnectWhileHidden = false;
+        this.#cancelTimer("heartbeat_ping");
+        this.#cancelTimer("heartbeat_pong");
+        this.#cancelTimer("reconnect_backoff");
         this.#cancelPresentation();
         event = { type: "SESSION_REPLACED", connectionGeneration };
         break;
@@ -261,6 +311,20 @@ export class CompositionRoot {
         return;
     }
     this.#store.dispatch(event);
+    if (message.type === "welcome") {
+      const nextState = this.#store.getState();
+      if (
+        !nextState.sessionReplaced &&
+        nextState.pendingReqId === null &&
+        nextState.connectionGeneration === connectionGeneration
+      ) {
+        this.#connected = true;
+        this.#reconnectAttempt = 0;
+        if (!this.#isDocumentHidden()) {
+          this.#startTimer("heartbeat_ping", HEARTBEAT_PING_MS);
+        }
+      }
+    }
   }
 
   #runEffect(effect: Effect): void {
@@ -300,12 +364,27 @@ export class CompositionRoot {
         break;
       case "RESUME":
         if (effect.connectionGeneration !== 0) {
-          this.#startTimer("reconnect_backoff", RECONNECT_DELAY_MS);
+          this.#connected = false;
+          this.#cancelTimer("heartbeat_ping");
+          this.#cancelTimer("heartbeat_pong");
+          this.#socket.close();
+          if (this.#isDocumentHidden()) {
+            this.#pendingReconnectWhileHidden = true;
+            break;
+          }
+          const delayMs = computeBackoffDelayMs(
+            this.#reconnectAttempt,
+            this.#random,
+          );
+          this.#reconnectAttempt += 1;
+          this.#startTimer("reconnect_backoff", delayMs);
           break;
         }
         this.#connect(effect);
         break;
       case "TAKEOVER":
+        this.#reconnectAttempt = 0;
+        this.#pendingReconnectWhileHidden = false;
         this.#cancelTimer("reconnect_backoff");
         this.#connect(effect);
         break;
@@ -315,6 +394,9 @@ export class CompositionRoot {
   }
 
   #connect(effect: Extract<Effect, { type: "RESUME" | "TAKEOVER" }>): void {
+    this.#connected = false;
+    this.#cancelTimer("heartbeat_ping");
+    this.#cancelTimer("heartbeat_pong");
     this.#requests.clear();
     this.#socket.connect({
       intent: effect.type,
@@ -337,8 +419,17 @@ export class CompositionRoot {
           this.#store.dispatch({ type: "REQUEST_SLOW", requestGeneration });
           break;
         case "mutation_deadline":
-        case "heartbeat_pong":
           this.#store.dispatch({ type: "REQUEST_TIMEOUT", requestGeneration });
+          break;
+        case "heartbeat_pong":
+          this.#connected = false;
+          this.#cancelTimer("heartbeat_ping");
+          this.#cancelPresentation();
+          this.#socket.close(4000, "Heartbeat timeout");
+          this.#store.dispatch({
+            type: "HEARTBEAT_TIMEOUT",
+            connectionGeneration,
+          });
           break;
         case "quote_expiry":
           if (quote)
@@ -365,10 +456,18 @@ export class CompositionRoot {
             });
           break;
         case "heartbeat_ping":
+          if (
+            this.#isDocumentHidden() ||
+            !this.#connected ||
+            state.sessionReplaced
+          ) {
+            break;
+          }
           this.#send({
             type: "ping",
             reqId: `ping-${connectionGeneration}-${this.#clock.now()}`,
           });
+          this.#startTimer("heartbeat_pong", HEARTBEAT_PONG_MS);
           break;
         case "reconnect_backoff":
           if (!state.sessionReplaced)
@@ -395,10 +494,59 @@ export class CompositionRoot {
     handle?.cancel();
   }
 
+  #recordInboundLiveness(): void {
+    this.#cancelTimer("heartbeat_pong");
+    if (!this.#isDocumentHidden()) {
+      this.#startTimer("heartbeat_ping", HEARTBEAT_PING_MS);
+    }
+  }
+
+  #isDocumentHidden(): boolean {
+    return typeof document !== "undefined" && document.hidden === true;
+  }
+
+  readonly #onVisibilityChange = (): void => {
+    if (this.#destroyed) return;
+    if (this.#isDocumentHidden()) {
+      this.#cancelTimer("heartbeat_ping");
+      this.#cancelTimer("heartbeat_pong");
+      if (this.#timers.has("reconnect_backoff")) {
+        this.#cancelTimer("reconnect_backoff");
+        this.#pendingReconnectWhileHidden = true;
+      }
+      return;
+    }
+    const state = this.#store.getState();
+    if (this.#pendingReconnectWhileHidden) {
+      this.#pendingReconnectWhileHidden = false;
+      if (
+        state.phase === "Recovering" &&
+        !state.sessionReplaced &&
+        !this.#connected
+      ) {
+        this.#startTimer("reconnect_backoff", FOREGROUND_GRACE_MS);
+      }
+    }
+    if (this.#connected && !state.sessionReplaced) {
+      this.#startTimer("heartbeat_ping", FOREGROUND_GRACE_MS);
+    }
+  };
+
   /** Tears down the socket, timers and both views. */
   destroy(): void {
     if (this.#destroyed) return;
     this.#destroyed = true;
+    this.#connected = false;
+    this.#pendingReconnectWhileHidden = false;
+    if (
+      typeof document !== "undefined" &&
+      typeof document.removeEventListener === "function"
+    ) {
+      document.removeEventListener(
+        "visibilitychange",
+        this.#onVisibilityChange,
+      );
+    }
     this.#unsubscribe?.();
     this.#controls?.destroy();
     this.#socket.destroy();

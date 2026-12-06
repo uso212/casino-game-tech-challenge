@@ -54,7 +54,9 @@ export function createInitialRoundState(
   };
 }
 
-function issueQuote(state: RoundState): readonly [RoundState, readonly Effect[]] {
+function issueQuote(
+  state: RoundState,
+): readonly [RoundState, readonly Effect[]] {
   if (state.pendingQuoteReqId !== null) {
     return [
       {
@@ -1074,6 +1076,23 @@ export const roundReducer: RoundReducer = (
       });
     }
 
+    case "HEARTBEAT_TIMEOUT": {
+      if (
+        event.connectionGeneration !== state.connectionGeneration ||
+        state.sessionReplaced
+      ) {
+        return [state, []];
+      }
+      const [nextState, effects] = escalateToResume(state, {
+        code: "INTERNAL",
+        message: "Connection timed out",
+      });
+      if (state.phase === "Presenting") {
+        return [nextState, [{ type: "CANCEL_PRESENTATION" }, ...effects]];
+      }
+      return [nextState, effects];
+    }
+
     case "SOCKET_DISCONNECTED": {
       if (event.connectionGeneration !== state.connectionGeneration) {
         return [state, []];
@@ -1100,6 +1119,32 @@ export const roundReducer: RoundReducer = (
             isSlow: false,
             ackRecoveryRoundId: captureAckRecoveryRoundId(state),
             sessionReplaced: true,
+          },
+          baseEffects,
+        ];
+      }
+
+      if (event.code === 4001 || event.code === 4004) {
+        return [
+          {
+            ...state,
+            phase: "Recovering",
+            sessionId: null,
+            requestGeneration: nextReqGen,
+            pendingReqId: null,
+            pendingQuoteReqId: null,
+            quoteRefreshQueued: false,
+            quote: null,
+            submittedQuoteMultiplier: null,
+            isSlow: false,
+            ackRecoveryRoundId: captureAckRecoveryRoundId(state),
+            lastError: {
+              code: "INTERNAL",
+              message:
+                event.code === 4001
+                  ? "Session unauthorized (4001). Retry to reconnect."
+                  : "Session not found (4004). Retry to start a new session.",
+            },
           },
           baseEffects,
         ];

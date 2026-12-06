@@ -32,4 +32,14 @@ export class SessionStorageAdapter {
       fallback.set(this.#key, sessionId);
     }
   }
+
+  /** Clears any saved session ID from storage and the memory fallback. */
+  clear(): void {
+    fallback.delete(this.#key);
+    try {
+      this.getStorage().removeItem(this.#key);
+    } catch {
+      // Storage unavailable; memory fallback already cleared.
+    }
+  }
 }

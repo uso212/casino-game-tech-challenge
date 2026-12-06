@@ -404,3 +404,472 @@ describe("CompositionRoot quote debouncing and fencing", () => {
     root.destroy();
   });
 });
+
+describe("CompositionRoot M2 heartbeat, visibility, backoff and drop windows", () => {
+  function setupEnvironment(options?: { hidden?: boolean }) {
+    vi.useFakeTimers();
+    vi.stubGlobal("WebSocket", FakeWebSocket);
+    vi.stubGlobal("window", {
+      location: { href: "https://game.test/?userId=alice" },
+      sessionStorage: createStorageStub(),
+      devicePixelRatio: 1,
+      setTimeout: globalThis.setTimeout.bind(globalThis),
+      clearTimeout: globalThis.clearTimeout.bind(globalThis),
+    });
+
+    const doc = Object.assign(new EventTarget(), {
+      hidden: options?.hidden ?? false,
+    });
+    vi.stubGlobal("document", doc);
+    return { doc };
+  }
+
+  function sendWelcome(
+    ws: FakeWebSocket,
+    overrides: Record<string, unknown> = {},
+  ) {
+    const hello = ws.sent.find((m) => m.type === "hello")!;
+    ws.receive({
+      type: "welcome",
+      reqId: hello.reqId,
+      sessionId: "sess-m2",
+      gameId: "coinflip",
+      userId: "alice",
+      balance: 100,
+      openRound: null,
+      resumed: false,
+      ...overrides,
+    });
+  }
+
+  function sendQuote(ws: FakeWebSocket, quoteId = "q-1", bet = 1) {
+    const quoteReq = ws.sent.filter((m) => m.type === "get_quote").at(-1)!;
+    ws.receive({
+      type: "quote",
+      reqId: quoteReq.reqId,
+      quoteId,
+      bet,
+      multiplier: 1.95,
+      expiresAt: new Date(Date.now() + 300_000).toISOString(),
+    });
+  }
+
+  it("runs 10s heartbeat ping, resets liveness on any inbound frame, and escalates after 5s pong timeout", async () => {
+    setupEnvironment();
+    const { CompositionRoot } =
+      await import("../../../src/app/CompositionRoot.ts");
+    const root = new CompositionRoot({
+      stageElement: { appendChild: vi.fn() } as unknown as HTMLElement,
+      coinStageElement: {} as HTMLElement,
+      random: () => 0.5,
+    });
+
+    const startPromise = root.start();
+    const ws1 = FakeWebSocket.instances[0]!;
+    ws1.dispatchEvent(new Event("open"));
+    sendWelcome(ws1);
+    sendQuote(ws1);
+
+    // 9_999ms -> no ping yet
+    await vi.advanceTimersByTimeAsync(9_999);
+    expect(ws1.sent.filter((m) => m.type === "ping")).toHaveLength(0);
+
+    // +1ms (10_000ms) -> ping sent
+    await vi.advanceTimersByTimeAsync(1);
+    expect(ws1.sent.filter((m) => m.type === "ping")).toHaveLength(1);
+
+    // Any inbound frame (not just pong) cancels heartbeat_pong and resets 10s heartbeat_ping
+    await vi.advanceTimersByTimeAsync(3_000);
+    ws1.receive({ type: "balance_changed", balance: 101 });
+
+    // Advancing 4_000ms (past original 5_000ms pong deadline) does NOT timeout
+    await vi.advanceTimersByTimeAsync(4_000);
+    expect(ws1.close).not.toHaveBeenCalled();
+    expect(capturedStore!.getState().phase).toBe("Idle");
+
+    // Remaining 6_000ms of new 10_000ms ping window triggers second ping
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(ws1.sent.filter((m) => m.type === "ping")).toHaveLength(2);
+
+    // No inbound frame for 5_000ms -> heartbeat_pong expires -> closes socket & escalates to Recovering
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(ws1.close).toHaveBeenCalledOnce();
+    expect(capturedStore!.getState().phase).toBe("Recovering");
+    expect(capturedStore!.getState().connectionGeneration).toBe(1);
+
+    // Backoff attempt 0 with random=0.5 -> 250ms
+    await vi.advanceTimersByTimeAsync(250);
+    expect(FakeWebSocket.instances).toHaveLength(2);
+
+    await startPromise;
+    root.destroy();
+  });
+
+  it("suspends heartbeat and reconnect timers while document.hidden and grants foreground grace", async () => {
+    const { doc } = setupEnvironment();
+    const { CompositionRoot } =
+      await import("../../../src/app/CompositionRoot.ts");
+    const root = new CompositionRoot({
+      stageElement: { appendChild: vi.fn() } as unknown as HTMLElement,
+      coinStageElement: {} as HTMLElement,
+      random: () => 0.5,
+    });
+
+    const startPromise = root.start();
+    const ws1 = FakeWebSocket.instances[0]!;
+    ws1.dispatchEvent(new Event("open"));
+    sendWelcome(ws1);
+    sendQuote(ws1);
+
+    // Hide document after 5s -> suspends heartbeat_ping
+    await vi.advanceTimersByTimeAsync(5_000);
+    doc.hidden = true;
+    doc.dispatchEvent(new Event("visibilitychange"));
+
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(ws1.sent.filter((m) => m.type === "ping")).toHaveLength(0);
+
+    // Foreground -> grants 2_000ms grace window before resuming heartbeat check
+    doc.hidden = false;
+    doc.dispatchEvent(new Event("visibilitychange"));
+    await vi.advanceTimersByTimeAsync(1_999);
+    expect(ws1.sent.filter((m) => m.type === "ping")).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(ws1.sent.filter((m) => m.type === "ping")).toHaveLength(1);
+
+    // Reply with pong, then disconnect while hidden -> suspends reconnect_backoff
+    const pingMsg = ws1.sent.filter((m) => m.type === "ping").at(-1)!;
+    ws1.receive({ type: "pong", reqId: pingMsg.reqId });
+
+    doc.hidden = true;
+    doc.dispatchEvent(new Event("visibilitychange"));
+    ws1.dispatchEvent(
+      Object.assign(new Event("close"), {
+        code: 1011,
+        reason: "drop",
+        wasClean: false,
+      }),
+    );
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(FakeWebSocket.instances).toHaveLength(1);
+
+    // Foreground -> reconnect resumes after grace window
+    doc.hidden = false;
+    doc.dispatchEvent(new Event("visibilitychange"));
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(FakeWebSocket.instances).toHaveLength(2);
+
+    await startPromise;
+    root.destroy();
+  });
+
+  it("applies full-jitter exponential backoff bounds, resets attempt on welcome, and stops on terminal close codes", async () => {
+    setupEnvironment();
+    const { CompositionRoot, computeBackoffDelayMs } =
+      await import("../../../src/app/CompositionRoot.ts");
+
+    for (let attempt = 0; attempt <= 8; attempt += 1) {
+      const cap = Math.min(15_000, 500 * 2 ** attempt);
+      expect(computeBackoffDelayMs(attempt, () => 0)).toBe(0);
+      expect(computeBackoffDelayMs(attempt, () => 0.999999)).toBeLessThan(cap);
+    }
+
+    const root = new CompositionRoot({
+      stageElement: { appendChild: vi.fn() } as unknown as HTMLElement,
+      coinStageElement: {} as HTMLElement,
+      random: () => 0.5,
+    });
+    const startPromise = root.start();
+
+    // Attempt 0: 0.5 * 500 = 250ms
+    FakeWebSocket.instances[0]!.dispatchEvent(
+      Object.assign(new Event("close"), {
+        code: 1011,
+        reason: "err",
+        wasClean: false,
+      }),
+    );
+    await vi.advanceTimersByTimeAsync(249);
+    expect(FakeWebSocket.instances).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(FakeWebSocket.instances).toHaveLength(2);
+
+    // Attempt 1 (without welcome): 0.5 * 1000 = 500ms
+    FakeWebSocket.instances[1]!.dispatchEvent(
+      Object.assign(new Event("close"), {
+        code: 1011,
+        reason: "err",
+        wasClean: false,
+      }),
+    );
+    await vi.advanceTimersByTimeAsync(499);
+    expect(FakeWebSocket.instances).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(FakeWebSocket.instances).toHaveLength(3);
+
+    // Welcome resets attempt counter back to 0
+    const ws3 = FakeWebSocket.instances[2]!;
+    ws3.dispatchEvent(new Event("open"));
+    sendWelcome(ws3);
+
+    ws3.dispatchEvent(
+      Object.assign(new Event("close"), {
+        code: 1011,
+        reason: "err",
+        wasClean: false,
+      }),
+    );
+    await vi.advanceTimersByTimeAsync(250);
+    expect(FakeWebSocket.instances).toHaveLength(4);
+
+    // Terminal close codes 4001, 4004, 4009 stop auto-reconnecting
+    for (const code of [4001, 4004, 4009] as const) {
+      const current = FakeWebSocket.instances.at(-1)!;
+      const countBefore = FakeWebSocket.instances.length;
+      current.dispatchEvent(
+        Object.assign(new Event("close"), {
+          code,
+          reason: "terminal",
+          wasClean: true,
+        }),
+      );
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(FakeWebSocket.instances).toHaveLength(countBefore);
+      if (code === 4009) {
+        expect(capturedStore!.getState().sessionReplaced).toBe(true);
+      } else {
+        expect(capturedStore!.getState().lastError?.message).toContain(
+          String(code),
+        );
+        expect(capturedStore!.getState().sessionId).toBeNull();
+        expect(window.sessionStorage.length).toBe(0);
+      }
+
+      // Manual takeover recovers
+      capturedStore!.dispatch({ type: "TAKEOVER_REQUESTED" });
+      expect(FakeWebSocket.instances).toHaveLength(countBefore + 1);
+      const nextWs = FakeWebSocket.instances.at(-1)!;
+      nextWs.dispatchEvent(new Event("open"));
+      sendWelcome(nextWs);
+    }
+
+    await startPromise;
+    root.destroy();
+  });
+
+  it("reconciles drop window 1 (between place_round server write and browser delivery) with 1 outbound place_round", async () => {
+    setupEnvironment();
+    const { CompositionRoot } =
+      await import("../../../src/app/CompositionRoot.ts");
+    const root = new CompositionRoot({
+      stageElement: { appendChild: vi.fn() } as unknown as HTMLElement,
+      coinStageElement: {} as HTMLElement,
+      random: () => 0.5,
+    });
+
+    const startPromise = root.start();
+    const ws1 = FakeWebSocket.instances[0]!;
+    ws1.dispatchEvent(new Event("open"));
+    sendWelcome(ws1);
+    sendQuote(ws1);
+
+    capturedStore!.dispatch({
+      type: "FLIP_REQUESTED",
+      nowMs: Date.now(),
+    });
+    expect(ws1.sent.filter((m) => m.type === "place_round")).toHaveLength(1);
+
+    // Drop before `round` reply arrives -> 8000ms mutation_deadline -> Recovering + reconnect
+    await vi.advanceTimersByTimeAsync(8_000);
+    expect(capturedStore!.getState().phase).toBe("Recovering");
+
+    await vi.advanceTimersByTimeAsync(250);
+    const ws2 = FakeWebSocket.instances[1]!;
+    ws2.dispatchEvent(new Event("open"));
+    sendWelcome(ws2, {
+      resumed: true,
+      balance: 99,
+      openRound: {
+        id: "r-drop-1",
+        bet: 1,
+        pick: "heads",
+        result: "heads",
+        multiplier: 1.95,
+        payout: 1.95,
+        state: "open",
+        createdAt: "2026-12-06T00:00:00.000Z",
+      },
+    });
+
+    expect(capturedStore!.getState().phase).toBe("Presenting");
+    await vi.advanceTimersByTimeAsync(0);
+    const ackMsg = ws2.sent.find((m) => m.type === "ack_round")!;
+    expect(ackMsg).toBeDefined();
+    ws2.receive({
+      type: "acked",
+      reqId: ackMsg.reqId,
+      roundId: "r-drop-1",
+      balance: 100.95,
+    });
+
+    expect(capturedStore!.getState().phase).toBe("Settled");
+    expect(capturedStore!.getState().balance).toBe(100.95);
+    const totalPlaceRound = FakeWebSocket.instances.reduce(
+      (sum, ws) => sum + ws.sent.filter((m) => m.type === "place_round").length,
+      0,
+    );
+    expect(totalPlaceRound).toBe(1);
+
+    await startPromise;
+    root.destroy();
+  });
+
+  it("reconciles drop window 2 (between ack_round and acked delivery) with 1 outbound place_round", async () => {
+    setupEnvironment();
+    const { CompositionRoot } =
+      await import("../../../src/app/CompositionRoot.ts");
+    const root = new CompositionRoot({
+      stageElement: { appendChild: vi.fn() } as unknown as HTMLElement,
+      coinStageElement: {} as HTMLElement,
+      random: () => 0.5,
+    });
+
+    const startPromise = root.start();
+    const ws1 = FakeWebSocket.instances[0]!;
+    ws1.dispatchEvent(new Event("open"));
+    sendWelcome(ws1);
+    sendQuote(ws1);
+
+    capturedStore!.dispatch({
+      type: "FLIP_REQUESTED",
+      nowMs: Date.now(),
+    });
+    const placeMsg = ws1.sent.find((m) => m.type === "place_round")!;
+    ws1.receive({
+      type: "round",
+      reqId: placeMsg.reqId,
+      round: {
+        id: "r-drop-2",
+        bet: 1,
+        pick: "heads",
+        result: "heads",
+        multiplier: 1.95,
+        payout: 1.95,
+        state: "open",
+        createdAt: "2026-12-06T00:00:00.000Z",
+      },
+    });
+
+    await vi.advanceTimersByTimeAsync(0);
+    expect(capturedStore!.getState().phase).toBe("Acknowledging");
+    expect(ws1.sent.filter((m) => m.type === "ack_round")).toHaveLength(1);
+
+    // Drop before `acked` delivery -> socket closes 1011 -> reconnects
+    ws1.dispatchEvent(
+      Object.assign(new Event("close"), {
+        code: 1011,
+        reason: "drop",
+        wasClean: false,
+      }),
+    );
+    await vi.advanceTimersByTimeAsync(250);
+
+    const ws2 = FakeWebSocket.instances[1]!;
+    ws2.dispatchEvent(new Event("open"));
+    sendWelcome(ws2, {
+      resumed: true,
+      balance: 100.95,
+      openRound: null,
+    });
+
+    expect(capturedStore!.getState().phase).toBe("Settled");
+    expect(capturedStore!.getState().balance).toBe(100.95);
+    expect(capturedStore!.getState().activeRound?.state).toBe("acked");
+    const totalPlaceRound = FakeWebSocket.instances.reduce(
+      (sum, ws) => sum + ws.sent.filter((m) => m.type === "place_round").length,
+      0,
+    );
+    expect(totalPlaceRound).toBe(1);
+
+    await startPromise;
+    root.destroy();
+  });
+
+  it("closes old socket, suspends backoff on visibilitychange, and resumes reconnect after QUOTE_TIMEOUT and REQUEST_TIMEOUT", async () => {
+    const { doc } = setupEnvironment();
+    const { CompositionRoot } =
+      await import("../../../src/app/CompositionRoot.ts");
+    const root = new CompositionRoot({
+      stageElement: { appendChild: vi.fn() } as unknown as HTMLElement,
+      coinStageElement: {} as HTMLElement,
+      random: () => 0.5,
+    });
+
+    const startPromise = root.start();
+    const ws1 = FakeWebSocket.instances[0]!;
+    ws1.dispatchEvent(new Event("open"));
+    sendWelcome(ws1);
+    sendQuote(ws1);
+
+    // 1) QUOTE_TIMEOUT -> visibilitychange (hidden then visible) during backoff
+    capturedStore!.dispatch({ type: "SET_BET", bet: 5 });
+    await vi.advanceTimersByTimeAsync(150);
+    expect(ws1.sent.filter((m) => m.type === "get_quote")).toHaveLength(2);
+
+    await vi.advanceTimersByTimeAsync(8_000);
+    expect(capturedStore!.getState().phase).toBe("Recovering");
+    expect(capturedStore!.getState().connectionGeneration).toBe(1);
+    expect(ws1.close).toHaveBeenCalledOnce();
+
+    // Hide during 250ms backoff -> suspends reconnect_backoff without dropping it
+    await vi.advanceTimersByTimeAsync(100);
+    doc.hidden = true;
+    doc.dispatchEvent(new Event("visibilitychange"));
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(FakeWebSocket.instances).toHaveLength(1);
+    expect(ws1.sent.filter((m) => m.type === "ping")).toHaveLength(0);
+
+    // Foreground -> schedules 2000ms grace reconnect and does not arm heartbeat on old socket
+    doc.hidden = false;
+    doc.dispatchEvent(new Event("visibilitychange"));
+    await vi.advanceTimersByTimeAsync(1_999);
+    expect(FakeWebSocket.instances).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(FakeWebSocket.instances).toHaveLength(2);
+    expect(ws1.sent.filter((m) => m.type === "ping")).toHaveLength(0);
+
+    // 2) REQUEST_TIMEOUT -> visibilitychange (hidden then visible) during backoff
+    const ws2 = FakeWebSocket.instances[1]!;
+    ws2.dispatchEvent(new Event("open"));
+    sendWelcome(ws2, { resumed: true });
+    sendQuote(ws2, "q-2", 5);
+
+    capturedStore!.dispatch({
+      type: "FLIP_REQUESTED",
+      nowMs: Date.now(),
+    });
+    expect(ws2.sent.filter((m) => m.type === "place_round")).toHaveLength(1);
+
+    await vi.advanceTimersByTimeAsync(8_000);
+    expect(capturedStore!.getState().phase).toBe("Recovering");
+    expect(capturedStore!.getState().connectionGeneration).toBe(2);
+    expect(ws2.close).toHaveBeenCalledOnce();
+
+    doc.hidden = true;
+    doc.dispatchEvent(new Event("visibilitychange"));
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(FakeWebSocket.instances).toHaveLength(2);
+    expect(ws2.sent.filter((m) => m.type === "ping")).toHaveLength(0);
+
+    doc.hidden = false;
+    doc.dispatchEvent(new Event("visibilitychange"));
+    await vi.advanceTimersByTimeAsync(1_999);
+    expect(FakeWebSocket.instances).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(FakeWebSocket.instances).toHaveLength(3);
+    expect(ws2.sent.filter((m) => m.type === "ping")).toHaveLength(0);
+
+    await startPromise;
+    root.destroy();
+  });
+});
