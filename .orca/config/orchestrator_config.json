@@ -14,25 +14,42 @@
   "placement": {
     "reserve_gb": 2
   },
-
   "skills_dir": ".agents/skills",
   "launch_confirmation_tab": false,
   "required_skills": [
     "ts-conventions"
   ],
   "domain_skills": {
-    "docs":                 ["documentation-authoring"],
+    "docs": [
+      "documentation-authoring"
+    ],
     "coordination_tooling": [],
-    "ts_architecture":      ["ts-conventions", "pixi-architecture"],
-    "ui":                   ["pixi-ui", "ts-conventions"],
-    "audio":                ["pixi-audio", "ts-conventions"],
-    "animation":            ["pixi-gsap-animation", "ts-conventions"],
-    "optimization":         ["pixi-asset-optimization", "ts-conventions"],
-    "testing":              ["ts-conventions", "web-playable-tests"]
+    "ts_architecture": [
+      "ts-conventions",
+      "pixi-architecture"
+    ],
+    "ui": [
+      "pixi-ui",
+      "ts-conventions"
+    ],
+    "audio": [
+      "pixi-audio",
+      "ts-conventions"
+    ],
+    "animation": [
+      "pixi-gsap-animation",
+      "ts-conventions"
+    ],
+    "optimization": [
+      "pixi-asset-optimization",
+      "ts-conventions"
+    ],
+    "testing": [
+      "ts-conventions",
+      "web-playable-tests"
+    ]
   },
-
   "repo_constraints": "PixiJS v8 + TypeScript (Vite, oxlint, oxfmt). Keep src/contracts/ free of Pixi/DOM imports; keep outcomes server-authoritative.",
-
   "routing": {
     "backend": "jev",
     "fallback": "frontier",
@@ -56,7 +73,6 @@
     "new_session": true
   },
   "default_frontier": "gpt",
-
   "worker_routes": {
     "ts_core": {
       "command": "claude -p --model sonnet",
@@ -114,10 +130,8 @@
       "routing_description": "Diff formatting, plumbing, mass file moves"
     }
   },
-
-  "test_command_unix":    "npm run build",
+  "test_command_unix": "npm run build",
   "test_command_windows": "npm run build",
-
   "review_routes": {
     "code_audit": {
       "command": "claude -p --model sonnet",
@@ -131,15 +145,29 @@
     }
   },
   "review_extra_gates": "",
-
   "utility_route": "agy --model gemini-4-neon-low",
-
   "provider_fallbacks": {
-    "order": ["codex", "claude", "agy"],
+    "order": [
+      "codex",
+      "claude",
+      "agy"
+    ],
     "families": {
-      "opus": { "claude": "opus", "codex": "sol", "agy": "neon" },
-      "sonnet": { "claude": "sonnet", "codex": "sol", "agy": "hydrogen" },
-      "haiku": { "claude": "haiku", "codex": "luna", "agy": "hydrogen-low" }
+      "opus": {
+        "claude": "opus",
+        "codex": "sol",
+        "agy": "neon"
+      },
+      "sonnet": {
+        "claude": "sonnet",
+        "codex": "sol",
+        "agy": "hydrogen"
+      },
+      "haiku": {
+        "claude": "haiku",
+        "codex": "luna",
+        "agy": "hydrogen-low"
+      }
     }
   },
   "model_policy": {
@@ -204,6 +232,17 @@
           }
         ]
       }
+    }
+  },
+  "usage_budget": {
+    "agy": {
+      "weekly_used_percent": 2,
+      "weekly_resets_on": "2026-12-12",
+      "reset_available": false,
+      "short_tasks_only": false,
+      "updated_on": "2026-12-05",
+      "five_hour_used_percent": 4,
+      "five_hour_resets_at": "2026-12-06T06:24:20+00:00"
     }
   }
 }

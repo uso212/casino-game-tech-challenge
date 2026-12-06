@@ -216,6 +216,7 @@ Runtime behavior is enforced by the dispatch scripts. Invariants: completion cou
 |---|---|---|
 | `references/cross-computer-orchestration.md` | Cross-computer Runs, DAGs, `--on`/`--environment`/`--host`, automated handoffs, provider fallback, `worker_done` loop | using Mode 2 for remote hosts, paired environments, worktrees, or Orca native DAGs |
 | `references/web-verification-flow.md` | Review gate, dedicated test worker, Tier 0/1/2 Vite/Vitest/Playwright verification, candidate merges | Mode 2 runs that change TypeScript, PixiJS, UI, audio, or assets |
+| `references/software-factory.md` | Feature = branch = PR slicing, dependency-gated waves, Tester, fresh-context Reviewer and Fixer loop, machine balance, Edge, Claude via agy, challenge-log hooks | the user wants PRs per feature or a multi-worker feature run (local or multi-computer) |
 | `references/run-governance.md` | Coordinator ledger, placement question, phase planning, time limits, `NEW TASK` follow-ups, quota fallback, role separation, acceptance safety, headless and liveness recovery, unsent prompts | planning or supervising any multi-worker Run |
 | `references/delivery-and-records.md` | Mode 1 delivery and records | debugging `orca_dispatch` delivery, receipts, stalls, tab handling, or cleanup |
 
