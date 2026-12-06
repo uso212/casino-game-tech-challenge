@@ -8,21 +8,35 @@ export interface CompositionRootOptions {
 /**
  * Minimal composition root for M0 baseline bootstrap.
  * Initializes an empty PixiJS v8 Application inside `stageElement` and handles
- * cancellation if `destroy()` is called before `app.init()` resolves.
+ * concurrent `start()` calls (single-flight) as well as cancellation if
+ * `destroy()` is called before `app.init()` resolves.
  */
 export class CompositionRoot {
   readonly #stageElement: HTMLElement;
   #app: Application | null = null;
+  #startPromise: Promise<void> | null = null;
   #destroyed = false;
 
   constructor(options: CompositionRootOptions) {
     this.#stageElement = options.stageElement;
   }
 
-  /** Initializes the PixiJS application and mounts its canvas. */
-  async start(): Promise<void> {
-    if (this.#destroyed || this.#app) return;
+  /** Initializes the PixiJS application and mounts its canvas (single-flight). */
+  start(): Promise<void> {
+    if (this.#destroyed || this.#app) {
+      return Promise.resolve();
+    }
+    if (this.#startPromise) {
+      return this.#startPromise;
+    }
 
+    this.#startPromise = this.#init().finally(() => {
+      this.#startPromise = null;
+    });
+    return this.#startPromise;
+  }
+
+  async #init(): Promise<void> {
     // Ensure the stage element has non-zero CSS dimensions before resizeTo init.
     if (this.#stageElement.clientWidth === 0) {
       this.#stageElement.style.width = "100%";

@@ -21,10 +21,12 @@ export type {
 } from "./protocol.ts";
 export type {
   Effect,
+  QuoteExpiryInput,
   QuoteSnapshot,
   RepriceNotice,
   RoundEvent,
   RoundPhase,
   RoundReducer,
   RoundState,
+  RoundTimerId,
 } from "./round.ts";

@@ -13,6 +13,7 @@ export interface SocketCloseInfo {
 /** Transport port abstracting WebSocket messaging and lifecycle. */
 export interface SocketPort {
   send(message: ClientMessage): void;
+  onOpen(handler: () => void): Unsubscribe;
   onMessage(handler: (message: ServerMessage) => void): Unsubscribe;
   onClose(handler: (info: SocketCloseInfo) => void): Unsubscribe;
   close(code?: number, reason?: string): void;
