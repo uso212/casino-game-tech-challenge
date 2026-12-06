@@ -20,7 +20,7 @@ A native step succeeds only when the agent writes that receipt with the matching
   `orca_mail.py ask ...` for questions only the user can answer, which blocks until answered. A worker should
   ask instead of ending its turn with a question.
 - Workers share one checkout. Slices with disjoint `owns` run at the same time and are reviewed only on the
-  files inside their `owns`; Unity validation and tests are serialized by a lock. Stalls (a tab alive but silent
+  files inside their `owns`; build and test validation are serialized by a lock. Stalls (a tab alive but silent
   for 15 minutes by default) are reported, never killed. See README sections 9-12.
 - If it cannot even be shown that a turn started (ambiguous send, or accepted input with no turn start and
   no receipt), the delivery is recorded `unsettled`, the tab is left open, nothing is resent, and `--resume`

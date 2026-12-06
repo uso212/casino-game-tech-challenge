@@ -1,4 +1,4 @@
-# Run Governance (Lessons from the Custom Levels Run)
+# Run Governance
 
 Mandatory for every multi-worker Run (Mode 1 or Mode 2). Start-submission detail: `cross-computer-orchestration.md` "Start & Submission Guard".
 
@@ -41,13 +41,9 @@ Mandatory for every multi-worker Run (Mode 1 or Mode 2). Start-submission detail
 | Evidence-only verification | runs tests and captures, no diff (never manufacture one) |
 | Independent reviewer | read-only; different model family from the implementer when available |
 
-## Acceptance safety
-- Acceptance and persona workers use a disposable profile or save location; never read, write or delete the user's real save.
-- Never close the user's Editor without restoring it: note open scenes, reopen the Editor, confirm `status: ready` and zero console errors.
-
-## Guarded headless recovery
-- Wrapper exit 6 on the open-project lock: save intentional scene changes, close the Editor, rerun the same-scope wrapper, reopen and confirm ready (`orca-unity-tests` troubleshooting).
-- Keep original failures and XML; before classifying a headless-only failure, rerun the exact tests in the graphics-enabled Editor and bind the fresh result to the review.
+## Acceptance & Test Isolation
+- Acceptance and Playwright workers use an isolated `userId` and deterministic `--seed` against the mock server; never leave orphan mock server processes bound to port `8080`.
+- Keep original test failures and Playwright traces/screenshots; never weaken assertions or skip tests to turn them green (`web-playable-tests`).
 
 ## Liveness after installer updates
 - An Orca update can briefly remove the CLI: workers show `terminal_unreadable` or unsettled deliveries; this is not an agent exit.

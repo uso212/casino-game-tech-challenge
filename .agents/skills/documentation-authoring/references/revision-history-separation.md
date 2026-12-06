@@ -53,5 +53,5 @@ Every `revision_<task_description>.md` file should follow this standard, concise
 Why the changes were made (e.g. bugfix, refactoring, performance optimization, design update).
 
 ## Verification
-- Proof of correctness (e.g. tests passed, compiler clean, PlayMode verified, screenshots).
+- Proof of correctness (e.g. `npm run build` clean, Vitest/Playwright tests passed, screenshots).
 ```

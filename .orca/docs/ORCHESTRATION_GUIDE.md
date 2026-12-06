@@ -19,7 +19,7 @@ flowchart TD
     Preflight{"Multi-worker / ambiguous?"}
     AskBatch["Batch worker questions -> User answers once"]
     Workers["Workers (disjoint owns / worktrees, explicit slice skills, shared Graphify)"]
-    Tester["Phase 4: Tester / Reviewer (code_audit / unity_test)"]
+    Tester["Phase 4: Tester / Reviewer (ts_test / reviewer_code)"]
     Approve{"PASS, Retry #1, or Retry >= #2?"}
     Diagnose["Pro/High Planner Subagent -> Root-cause fix plan"]
     Confirm["Phase 5: Intake summary (_frontier_prompt.md; no extra tab by default)"]
@@ -76,39 +76,21 @@ The coordinator stays on a mid/low baseline (`Hydrogen Medium` / `Sol Low` / `So
 - Frontier CLIs: `codex` (OpenAI Plus) and `claude` (Claude Pro) for authoring & confirmation sessions
 - Worker CLIs: `codex` (OpenAI Plus), `claude` (Claude Pro), and `agy` (Antigravity / Gemini Pro subscription)
 - For the default Jev path: `TYPESAFE_API_KEY` in the environment. Create a key at [TypeSafe](https://typesafe.ai).
-- **Run from the branch that should receive the edits**, in the project's primary checkout. Package submodules are not usable from a linked git worktree. Being on a feature branch in the main project folder is the expected setup.
+- **Run from the branch that should receive the edits**, in the project's primary checkout. Being on a feature branch in the main project folder is the expected setup.
 
-Without an API key or SDK, dispatch **falls back to frontier routing**. It never guesses `unity_csharp`.
+Without an API key or SDK, dispatch **falls back to frontier routing**. It never guesses a default domain.
 
 ---
 
-## 3. Installation & quickstart
+## 3. Setup & configuration
 
-### Step 1: Add as Git submodule / UPM package
-```bash
-git submodule add https://github.com/uso212/com.jonasangames.orchestratorhook.git Packages/com.jonasangames.orchestratorhook
-```
-
-### Step 2: Bootstrap scaffold, skills, and the TypeSafe SDK
-```powershell
-# Windows
-powershell -NoProfile -ExecutionPolicy Bypass -File Packages/com.jonasangames.orchestratorhook/Tools~/install.ps1
-```
-
-```bash
-# Unix / macOS / Git Bash
-bash Packages/com.jonasangames.orchestratorhook/Tools~/install.sh
-```
-
-*Or inside the Unity Editor:* **JonaSanGames → Orchestrator Hook → Install Scaffold**, then install the SDK:
+This repository already includes `.orca/scripts/` and `.orca/config/orchestrator_config.json`. To install or update Python runtime dependencies (`jsonschema`, `psutil`, and the TypeSafe SDK):
 
 ```powershell
-python -m pip install -r Packages/com.jonasangames.orchestratorhook/Tools~/requirements.txt
+python -m pip install jsonschema psutil typesafe-sdk
 ```
 
-The installer copies scripts to `.orca/scripts/` and runs the same `pip install`. Source of the SDK: [typesafe-ai/typesafe-sdk-python](https://github.com/typesafe-ai/typesafe-sdk-python) (`v0.7.1`). It is not vendored into this package.
-
-The runtime requires jsonschema and psutil from requirements.txt. Install these dependencies before dispatch. A missing TypeSafe SDK or API key can use the configured frontier fallback.
+Source of the SDK: [typesafe-ai/typesafe-sdk-python](https://github.com/typesafe-ai/typesafe-sdk-python) (`v0.7.1`). A missing TypeSafe SDK or API key falls back to the configured frontier router.
 
 ### Step 3: Configure `.orca/config/orchestrator_config.json`
 
@@ -207,7 +189,7 @@ python .orca/scripts/orca_dispatch.py --dry-run .orca/tasks/example_task.json
    - Claude: `claude -p --model sonnet` (uses `--dangerously-skip-permissions` for unattended worker execution)
    - OpenAI / Codex: `codex exec` (uses `-s workspace-write` sandbox)
    - Antigravity (Gemini): the real `agy` TUI, launched with `--dangerously-skip-permissions` (headless agy auto-denies writes it cannot prompt for). Orca can neither paste multi-line text into it reliably nor observe its turn start, so it is typed a one-line pointer to the prompt Markdown (`via: pointer`, `state: accepted`) and must prove completion itself with `orca_mail.py done`; an agy that never does is `unsettled` after it goes idle, and nothing is ever retyped. It can `ask`, send heartbeats, and have its tab reused exactly like Claude and Codex. `--effort` is not added when the model id already ends in its effort (`gemini-3.8-flash-high`), because agy rejects the pair. Set `"delivery": "legacy"` on a route to get the old one-shot launch instead (`agy ... -p <prompt>`; a prompt containing a double quote, or over ~7000 characters, is passed as a file pointer because Windows PowerShell 5.1 splits quoted arguments).
-5. A supervisor holds a checkout lock for the batch and schedules the workers by `depends_on`, several at once when their `owns` are disjoint (`parallel.max_workers`, default 3); a slice without `owns` runs alone. Each worker runs its validation, then one reviewer. Unity validation and tests are serialized across workers by `.orca/tasks/validation.lock`. Failed workers also produce a terminal status and skip their dependents; they do not suppress completion notification.
+5. A supervisor holds a checkout lock for the batch and schedules the workers by `depends_on`, several at once when their `owns` are disjoint (`parallel.max_workers`, default 3); a slice without `owns` runs alone. Each worker runs its validation, then one reviewer. Build and test commands are serialized across workers by `.orca/tasks/validation.lock`. Failed workers also produce a terminal status and skip their dependents; they do not suppress completion notification.
 6. One **frontier tab (Codex or Claude Code in the main project Orca workspace)** opens after all selected workers finish, including failures. Worker and reviewer agents run in their own tabs in that same workspace. Tabs stay open until you decide the task is finished.
    - Iterate: `--resume` selected children on this same branch; prompt files and tabs stay.
    - Finished: `python .orca/scripts/orca_cleanup.py <parent_task_id>` closes those Orca tabs and deletes the parent's and children's generated Markdown (prompts, original request, routing report); JSON records stay. If any Markdown cannot be deleted, cleanup exits 1 and leaves the task `CLEANUP_PENDING`; rerun it. Edits stay on the current branch. Cleanup does not run when a worker exits.
@@ -218,7 +200,7 @@ Set `"routing": { "backend": "frontier", "fallback": "frontier" }`. The frontier
 
 ### Fallback (still default backend `jev`)
 
-Missing SDK, missing `TYPESAFE_API_KEY`, API error, or Choice confidence below `min_confidence` → frontier for those slices. Never a hardcoded `unity_csharp`. The reason is always written to `.orca/tasks/<id>_routing.md` and printed in the dispatch banner.
+Missing SDK, missing `TYPESAFE_API_KEY`, API error, or Choice confidence below `min_confidence` → frontier for those slices. Never a hardcoded domain. The reason is always written to `.orca/tasks/<id>_routing.md` and printed in the dispatch banner.
 
 Verify the SDK:
 
@@ -234,7 +216,7 @@ python .orca/scripts/orca_dispatch.py --check-sdk
 {
   "command": "claude -p --model sonnet",
   "reasoning_effort": "high",
-  "routing_description": "General C# mechanics, MonoBehaviours, ScriptableObjects"
+  "routing_description": "TypeScript architecture, WebSocket protocol, state machines, contracts, core services"
 }
 ```
 
@@ -242,7 +224,7 @@ python .orca/scripts/orca_dispatch.py --check-sdk
 | :--- | :--- | :--- |
 | `none` / `low` | Unit tests, formatting | Codex (`o3-mini` low), Gemini Flash low |
 | `medium` | Bug fixes, repair, audio | Gemini Flash medium, Claude Sonnet medium |
-| `high` | Complex C#, math codegen, review | Claude Sonnet high, Gemini Pro high, Codex high |
+| `high` | Complex TypeScript/WebSocket architecture, review | Claude Sonnet high, Gemini Pro high, Codex high |
 
 ---
 
@@ -257,7 +239,7 @@ python .orca/scripts/orca_dispatch.py --check-sdk
 | `orca_frontier_intake` | Intake text; `--launch` opens a frontier tab in Orca | `.ps1` / `.py` | `.sh` / `.py` |
 | `orca_cleanup` | After you say finished: close Orca tabs, delete task Markdown | `orca_cleanup.ps1` / `.py` | `.sh` / `.py` |
 | `orca_rebind` | Native Orca Runs: rebind a task to a successor worker terminal, fence the predecessor | `orca_rebind.ps1` / `.py` | `.sh` / `.py` |
-| `orca_visual_qa.py` | Blender render checks | `python orca_visual_qa.py` | same |
+| `orca_visual_qa.py` | Playwright / visual QA checks | `python orca_visual_qa.py` | same |
 | `orca_mail.py` | What an agent runs: `done`, `ask`, `heartbeat` | `python .orca/scripts/orca_mail.py` | same |
 | `orca_ops.py` | What you run: `status`, `gates`, `resolve`, `answer`, `inbox`, `terminals`, `release` | `python .orca/scripts/orca_ops.py` | same |
 | `orca_store.py`, `orca_scheduler.py`, `orca_liveness.py` | State store, scheduler, liveness (libraries, not run directly) | | |
@@ -282,19 +264,15 @@ Worker hand-off (native Orca Runs, Mode 2): a dispatch stays bound to the worker
 
 ---
 
-## 8. Package structure
+## 8. Workspace structure
 
-```
-Packages/com.jonasangames.orchestratorhook/
-├── package.json
-├── README.md                  # Authoritative documentation (this file)
-├── Runtime/
-├── Editor/                    # Unity menu installer
-├── Tools~/                    # Engine scripts, installers, requirements.txt
-├── Skills~/orchestration/
-├── Schemas~/
-├── Documentation~/            # Byte-identical copy of README.md (keep in sync)
-└── Samples~/BasicSetup/
+```text
+.orca/
+├── config/orchestrator_config.json   # Worker routes, domain skills, test commands
+├── docs/ORCHESTRATION_GUIDE.md       # Orchestrator guide (this file)
+├── schemas/task_contract.schema.json # Manifest schema
+└── scripts/                          # Dispatch, mailbox, budget, and verification helpers
+.agents/skills/orchestration/         # Orchestration skill & Mode 2 references
 ```
 
 ## 9. Parallel workers, dependencies and decisions
@@ -304,14 +282,14 @@ A subtask in the parent manifest can declare three optional fields (see `Schemas
 ```json
 {
   "id": "hud",
-  "owns": ["Assets/_Game/_Scripts/UI/**"],
+  "owns": ["src/features/coinflip/**"],
   "depends_on": ["contracts"],
   "gate": { "question": "Rounded or square buttons?", "options": ["rounded", "square"] }
 }
 ```
 
 - **`owns`**: repo-relative paths or globs the slice may edit (`**` crosses directories; a plain path owns everything
-  beneath it and its Unity `.meta` files). Two slices run at the same time only if both have `owns` and the paths cannot
+  beneath it). Two slices run at the same time only if both have `owns` and the paths cannot
   overlap (the check is conservative: when in doubt they are serialized). A slice with no `owns` is exclusive, so
   existing manifests behave exactly as before. An unsliced parent can carry `owns` for its single worker.
 - **`depends_on`**: slice ids that must reach `READY_FOR_FRONTIER` first. Cycles and unknown ids are rejected at
@@ -325,8 +303,8 @@ cannot leak into its review. Files changed during the batch that no worker owns 
 `<parent>_unattributed.json` and shown to the confirmation session. Ownership is declared, not enforced: a worker that
 edits a path another worker owns will have that edit attributed to the owner.
 
-**Unity.** Workers edit in parallel, but the validation command and the Unity test command take
-`.orca/tasks/validation.lock`, so only one runs at a time (one editor, one project).
+**Validation lock.** Workers edit in parallel, but the build and test commands take
+`.orca/tasks/validation.lock`, so only one verification run executes at a time.
 
 ```json
 "parallel": { "max_workers": 3, "validation_lock_timeout_s": 7200 }
@@ -381,7 +359,7 @@ in it, and cleanup closes it with everything else. See what is open with `python
 
 ## 13. Parity with Orca native orchestration
 
-The `/orchestration` skill operates in two modes: **Mode 1** (`orca_dispatch` in Python, sections 1–12 above) edits the local primary checkout with Jev routing, Unity validation locking, and a confirmation tab; **Mode 2** (`Skills~/orchestration/references/cross-computer-orchestration.md`) invokes Orca's native `orca orchestration ...` CLI directly for cross-computer Runs, Task DAGs, worktrees, and `worker_done` handoffs. Status of the Mode 1 Python engine:
+The `/orchestration` skill operates in two modes: **Mode 1** (`orca_dispatch` in Python, sections 1–12 above) edits the local primary checkout with Jev routing, validation locking, and a confirmation tab; **Mode 2** (`.agents/skills/orchestration/references/cross-computer-orchestration.md`) invokes Orca's native `orca orchestration ...` CLI directly for cross-computer Runs, Task DAGs, worktrees, and `worker_done` handoffs. Status of the Mode 1 Python engine:
 
 | Capability | Status in Mode 1 (`orca_dispatch`) | Mode 2 (Orca native CLI via `/orchestration`) |
 | :--- | :--- | :--- |
@@ -395,7 +373,7 @@ The `/orchestration` skill operates in two modes: **Mode 1** (`orca_dispatch` in
 | Terminal reuse and accounting | Done: states, reuse for repair and retry, `orca_ops.py terminals` / `release`. | Native `worker-show` / `worker-read` / `worker-release`; use `--keep-open` for non-blocking workers so they stay open past the 2-min auto-release until batch `PASS`. |
 | Durable state | Done: SQLite store in `.orca/state/` (local to the checkout, not Orca's own store); the JSON task files are still written. | Native Orca Run and Dispatch state. |
 | Provider usage-limit fallback | Done (workers only): two levels (`warning` records a store note only; `reached` at output end / quiet status area fences and retries next available equivalent family within `max_worker_retries`, or stops `USAGE_LIMITED`). | Coordinator prepares on `warning` (commit/push often, pick next provider) and switches on `reached` across Codex, Claude, and Antigravity within the original model's family-equivalence row. The coordinator stays in the same session. |
-| Remote and worktree placement | **Local primary checkout only** (linked worktrees stay refused in Mode 1 because package submodules and Unity `Library/` caches live in the primary checkout). | **Supported** via `--on <env>`, `--environment <env>`, and `--host <host>`. |
+| Remote and worktree placement | **Local primary checkout only** (Mode 1 edits the primary checkout directly). | **Supported** via `--on <env>`, `--environment <env>`, and `--host <host>`. |
 
 Known limits: the orchestrator sends no notifications of its own. A question reaches you as the `decisions` tab and a
 finished batch as the confirmation tab; Orca's own tab notifications (a tab completing or waiting for your input) are what
@@ -414,19 +392,18 @@ Behaviours worth knowing (all found by running real Claude, Codex and Gemini age
 - Workers share the checkout, so a batch holds an OS-backed lock through implementation and review. Concurrent batches queue; external edits to task-owned files should wait until completion.
 - Resume preserves child IDs, parent links, routes, and slice prompts. Save feedback and retry_task_ids in the parent's _frontier_verdict.json, then run orca_dispatch.py --resume .orca/tasks/<parent_id>.json once for the whole selection.
 - Every attempt has an ID. Reviews and vision results are accepted only from complete, schema-valid JSON artifacts for that attempt. Terminal logs are never treated as verdicts.
-- Any nonzero validation/test exit blocks review. Required previews must be refreshed by the Blender worker; missing images, unavailable vision agents, and malformed verdicts fail QA.
+- Any nonzero validation/test exit blocks review. Required Playwright screenshots (`390×844` portrait and desktop) must be refreshed by the test worker; missing images, unavailable vision agents, and malformed verdicts fail QA.
 - Jev low-confidence decisions, including none, use the configured fallback. When roles are absent, a noninteractive frontier routing agent selects configured routes without implementing the task. Set routing.fallback to none to fail instead.
 - Commands accept argument arrays (preferred), e.g. ["python", "script with spaces.py"]. Legacy quoted strings remain supported. Shell operators are not interpreted.
 - Review diffs describe task-owned changes against saved content snapshots; they are not truncated. Skill paths are referenced rather than repeatedly pasted. Intake uses saved per-task results without rescanning the repository.
 - Cleanup cancels queued work, verifies process creation times before termination, and closes the confirmation tab last. Legacy numeric PIDs are never killed.
 - --dry-run validates locally without routing, writing task state, or starting agents.
-- **Python regression tests** (mocked agents, no model/API charges):
-  `python -B -m unittest discover -s Packages/com.jonasangames.orchestratorhook/Tests~ -v`
+- **Regression tests:** `python -m unittest discover -s .orca/tests -v` (when `.orca/tests` is present).
 
 ### Mode 2 Multi-Computer Non-Blocking Verification
 
-- **Wave 0 & Editor affinity:** Merge shared interfaces/contracts to `origin/<integration>` first so paired hosts work independently; tag slices `editor: none | headless | live` and never schedule two `editor: live` slices on the same host in one wave.
-- **Tiered checks & Merge Train:** Workers run Tier 0 (zero-Editor compile/lint/pure-C#) before pushing `<feature-branch>`. One Reviewer+Tester pair per machine batch-merges ready branches into `candidate/<machine>`, runs Tier 1 (headless EditMode) and Tier 2 (live Editor PlayMode), and reports `<150`-token verdicts to the single brain (which merges both candidates and runs final Visual QA on whichever Editor is free).
+- **Wave 0:** Merge shared `src/contracts/` interfaces/DTOs to `origin/<integration>` first so paired hosts work independently.
+- **Tiered checks & Merge Train:** Workers run Tier 0 (`npm run build` + targeted `npx vitest run --reporter=dot`) before pushing `<feature-branch>`. One Reviewer+Tester pair per machine batch-merges ready branches into `candidate/<machine>`, runs Tier 1 (`npm test`) and Tier 2 (`npm run build && npx playwright test --reporter=line` against `vite preview`), and reports `<150`-token verdicts to the single brain (which merges both candidates and runs final Visual QA).
 - **Preventing 2-minute auto-close without pausing workers:** Workers send `worker_done` (or start their next queued slice) immediately after Tier 0 + push—never pausing for `APPROVED`. Launch implementation workers with `orca_worker_start.py --keep-open` so settled terminals stay addressable until batch `PASS`, then release with `orca orchestration worker-release --dispatch <id>`. On paired remotes where finished workers refuse `send` (or if auto-closed), spawn a fresh scoped fix-up `worker-start` on `<feature-branch>` on `FAIL`.
 
 ## Focused worker handoffs
@@ -435,7 +412,7 @@ New manifests should contain a handoff object on each subtask (or on the parent 
 unsliced task). The delegating agent writes objective, scope, constraints,
 acceptance_criteria, and references; optional context holds essential decisions.
 Scope and acceptance_criteria must be nonempty arrays. Use parent shared_constraints
-for mandatory rules that every worker must follow. See Samples~/BasicSetup/example_task.json.
+for mandatory rules that every worker must follow.
 
 Workers and reviewers receive this handoff with required project rules and verification.
 The full parent request remains verbatim in .orca/tasks/<parent_id>_original_prompt.md

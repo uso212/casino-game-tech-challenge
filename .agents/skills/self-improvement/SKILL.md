@@ -34,7 +34,7 @@ When the user is not available to answer a non-destructive ambiguity or design q
 For every error, missed instruction, repeated mistake, token waste, or performance bottleneck observed during the run:
 
 1. **Diagnose why it happened:** Missing guardrail, buried rule, unclear wording, manual multi-step repetition, or missing perf check.
-2. **Update the relevant skill(s):** Any skill may be updated (e.g., `game-asset-optimization`, `ui-system`, `unity-cli`, `orchestration`, etc.) so the issue does not recur on the next run.
+2. **Update the relevant skill(s):** Any skill may be updated (e.g., `pixi-asset-optimization`, `pixi-ui`, `web-playable-tests`, `orchestration`, etc.) so the issue does not recur on the next run.
    - **Protected Safeguards:** Never delete, weaken, or bypass any validation, test, hook, or approval safeguard.
    - **Package Skills:** If a skill originates in `Packages/<pkg>/Skills~`, update the package source too so reinstalls preserve the fix.
    - **Revision History:** Follow `documentation-authoring` — log skill changes in `Docs/Revisions/<skill-name>/revision_<task_description>.md` (or `Packages/<pkg>/Documentation~/revisions/`), **never** inside `.agents/skills/`.

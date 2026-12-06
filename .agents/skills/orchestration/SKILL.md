@@ -34,7 +34,7 @@ Jev's route is the starting point, not the final pick. Before proposing a plan, 
 
 ## Platform Priority
 
-Steam on PC/Mac and Steam Deck (Linux) is the release target; WebGL is test-only, so web-only issues are low priority, never gate desktop work, and web fixes must not change desktop behavior.
+Mobile portrait (`390×844`+) and desktop web browsers (PixiJS v8 + Vite + TypeScript) are the release target; responsive layout, touch targets (`>= 44×44` px), and zero console/page errors gate completion.
 
 ## Finish Clean (before the final report)
 
@@ -44,7 +44,7 @@ A run is not finished while anything it created is still hanging around. Before 
 3. **Worktrees:** every worktree this run created is removed after its evidence is copied to the main checkout's `Temp/`.
 4. **Stashes and overlay:** stashes this run created are applied or dropped; the run's overlay leftovers are cleared.
 5. **Submodules:** on `main`, parent pointer matching.
-6. **Main checkout:** on the target branch (usually `develop`), clean, matching origin, Editor ready with 0 console errors.
+6. **Main checkout:** on the target branch (usually `develop` or `main`), clean, matching origin, `npm run build` and tests green with 0 console errors.
 7. **Older items:** branches, worktrees and stashes that predate the run (other sessions') are reported to the user, never deleted without asking.
 8. **No open branches or worktrees:** no run-created worktree or branch remains, open, local or remote, on any machine. Run on each machine and show the output in the report's Finish Clean section:
    - `git worktree list` (only the main checkout and pre-run worktrees)
@@ -57,18 +57,18 @@ A run is not finished while anything it created is still hanging around. Before 
 ## Final Report (end of every orchestrated run)
 
 The final report is a **file** as well as a chat summary; the chat summary alone does not satisfy this rule. After the Finish Clean check passes, the brain:
-1. Writes the full report to `Docs/Reports/<Task_Name>_Final_Report.md` (see `Docs/Reports/Stage_Reveal_Final_Report.md` for the shape), commits it by explicit path and pushes it to the target branch.
+1. Writes the full report to `Docs/Reports/<Task_Name>_Final_Report.md`, commits it by explicit path and pushes it to the target branch.
 2. Gives the user the file's full path plus a short chat summary (outcome, open risks, path).
 
 The file is written like a PR report so the user can check that everything was implemented as requested. It is factual and never hides failures. Required sections, in this order:
 1. **Summary:** what the run delivered, plus the `<base>..<head>` commits.
 2. **Requirements checklist:** every requirement from the user's request or plan, each with status Done / Partial / Not done and the evidence or file that proves it, so the user can tick them off.
-3. **Tasks:** one entry per task, in plain sentences, never a vague summary: (a) **Task in hand:** what was asked, concretely (e.g. "make the outgoing and incoming stage elements fall into place on stage change"); (b) **What was done:** behavior and concrete result; (c) **How:** approach, key files/classes, worker and model (with effort), verification used.
+3. **Tasks:** one entry per task, in plain sentences, never a vague summary: (a) **Task in hand:** what was asked, concretely (e.g. "wire the coin-flip round reducer and WebSocket recovery"); (b) **What was done:** behavior and concrete result; (c) **How:** approach, key files/classes, worker and model (with effort), verification used.
 4. **Changes by area:** files grouped by area, with the diff stat command to inspect: `git diff <base>...<head> --stat`.
 5. **Flags and switches:** feature flags or switches the run introduced, with where each is set (file, asset, menu, key) and its default.
 6. **How to review and test:** exact steps, menu items and commands, with the expected result.
 7. **Gaps found and fixes:** what was found and how each worker fixed it.
-8. **What went wrong:** issues, bugs, orchestration errors (draft/unsent briefs, start failures, stale dispatches, Editor sharing, wrapper or hook failures) and agent errors (limit hits, truncated turns, hand-written YAML, test-path violations, wrong model choices), each with how it was fixed.
+8. **What went wrong:** issues, bugs, orchestration errors (draft/unsent briefs, start failures, stale dispatches, wrapper or hook failures) and agent errors (limit hits, truncated turns, test-path violations, wrong model choices), each with how it was fixed.
 9. **Risks and open items:** what was not verified and why, untested platforms, gated or default-off behavior, deviations from the request or plan with the reason.
 10. **Finish Clean:** what was cleaned (items from the Finish Clean list), which items remain unmet with the reason, and the item 8 command output per machine.
 11. **Left from older sessions (not touched):** branches, worktrees, stashes and other items that predate the run.
@@ -76,8 +76,8 @@ The file is written like a PR report so the user can check that everything was i
 ## Plan Record and Verification Gate
 
 - Before any worker starts, write `.orca/tasks/<task_id>_plan.md`: slices; Jev route per slice (agent, model, effort, confidence, source); final worker table with the cheapest-capable justification for any tier above Sonnet/Sol (low) or effort above medium; worker count and why; waves; verification plan. Then wait for approval (Plan Approval Gate).
-- Worker count: group slices that share files/APIs into one worker; separate workers for distinct domains; first wave at most `parallel.max_workers` (3) on the 16 GB machine; one dedicated tester/Editor user at a time; docs last; one checkout, extra worktrees only when needed. Check disk with `python .orca/scripts/orca_placement.py --repo-path <repo> plan --workers <N>` first.
-- Verification: every open worker/reviewer risk goes back as a fix and is re-verified; a final independent tester rerun of all first-party assemblies compares totals; an independent visual review reads the screenshots (seam/stage reviews must check lighting continuity across joins on both PC and Floor, not just gaps/geometry). Keep durable probes and baselines outside `Temp/` (Unity deletes `Temp/` on close): reusable probe scripts under `Tools/`, summaries/screenshots under `Docs/Reports/`, large raw captures under `TestResults/`, and `Temp/` only for throwaway output. Pass criteria, report format and open-risk loop: shared contract `orca-unity-tests` -> `references/verification-gate.md`; this flow is its orchestration executor and the single-agent gate is not run.
+- Worker count: group slices that share files/APIs into one worker; separate workers for distinct domains; first wave at most `parallel.max_workers` (3) on the 16 GB machine; docs last; one checkout, extra worktrees only when needed. Check disk with `python .orca/scripts/orca_placement.py --repo-path <repo> plan --workers <N>` first.
+- Verification: every open worker/reviewer risk goes back as a fix and is re-verified; a final independent tester rerun of the Vitest and Playwright suites compares totals; an independent visual review inspects the `390×844` portrait and desktop screenshots for clipping, overlap, or missing assets. Keep summaries/screenshots under `Docs/Reports/` and large raw captures under `TestResults/` (or `playwright-report/`). Pass criteria, report format and open-risk loop: shared contract `web-playable-tests` -> `references/verification-gate.md`; this flow is its orchestration executor and the single-agent gate is not run.
 - Worker specs: non-docs workers do not edit `.md` docs; documentation goes to the docs worker after verification.
 - Worker start: a Codex brief can stay unsent in the composer. Submit with `orca terminal send --terminal <handle> --enter`; never resend the spec.
 
@@ -93,7 +93,7 @@ The file is written like a PR report so the user can check that everything was i
      - **Disk space:** before placing workers, run `python .orca/scripts/orca_placement.py plan` per host. The first worker on a host uses the existing checkout on the current branch; each extra worker gets a worktree only if the drive holding the worktrees has room for one (size measured from the repo), otherwise it waits (reference "Worktree Disk Space").
      - **Release on completion:** as soon as a Task completes and its branch is merged, remove its worktree with `orca_placement.py cleanup --run <run_id> --apply`.
      - **Start check:** run `git status` on the main checkout first; with uncommitted changes, ALWAYS ask the user (commit as base / stash / discard) before planning branches or starting workers. Never auto-decide; never move a checkout holding the user's uncommitted work. Results from a prior single-agent gate are stale.
-     - **Unity work:** one Editor user per host, one Reviewer+Tester pair per machine, Wave 0 contracts first, `editor: none | headless | live` affinity, Tier 0/1/2 verification, batched `candidate/<machine>` merge train, and non-blocking `--keep-open` + `worker-release` (or stateless fix-up `worker-start` on `<feature-branch>`): `references/unity-verification-flow.md`. Pass criteria, report format and open-risk loop come from the shared contract `orca-unity-tests` -> `references/verification-gate.md`; orchestration uses the dedicated test worker flow and does NOT run the single-agent gate (workers and coordinator skip it).
+     - **Web playable work:** Wave 0 contracts (`src/contracts/`) first, Tier 0/1/2 verification (`npm run build`, Vitest, Playwright), batched `candidate/<machine>` merge train, and non-blocking `--keep-open` + `worker-release` (or stateless fix-up `worker-start` on `<feature-branch>`): `references/web-verification-flow.md`. Pass criteria, report format and open-risk loop come from the shared contract `web-playable-tests` -> `references/verification-gate.md`; orchestration uses the dedicated test worker flow and does NOT run the single-agent gate (workers and coordinator skip it).
      - **Verify every worker start:** after each `worker-start`, hand-off, retry or reply, see the agent working on the right task before you report it started or end the turn; submit an unsent draft yourself with a lone Enter, never by retyping the brief (Start & Submission Guard; every Codex native start needs it). Workers in their own worktrees push a feature branch and wait for approval; the coordinator merges (Worktree Branch Integration).
      - **Provider fallback (workers only):** Codex, Claude, and Antigravity have separate usage limits. On a `warning` (9x% used, N% left), prepare (have the worker commit/push often, pick the next provider in the original model's equivalence row) without stopping it; on `reached` (hard refusal/exhaustion), fence the old worker and switch automatically via `provider_fallbacks`. The coordinator (brain) never switches provider—save state before cutoff and resume the same session after reset (`references/cross-computer-orchestration.md` section 8).
        - **Provider switch on limits:** when a worker hits a 5-hour or weekly usage limit, stop it first, then the coordinator starts a replacement at the same tier and effort on another provider (Codex, Claude, Antigravity; never Terra, never Astra) in the same worktree and branch. Give it a handoff brief: what is finished, where state lives (git status/log, produced files, `worker-read` of the old dispatch), decisions already made. Verify the start (agent working, no unsent draft). Apply Provider balance when selecting among eligible replacement providers.
@@ -106,7 +106,7 @@ The file is written like a PR report so the user can check that everything was i
        | Sonnet | Sol (Low) | Hydrogen |
        | Haiku | Luna | Hydrogen (Low) |
 
-3. **Mode 1 — Local Primary-Checkout Manifest (`orca_dispatch`):** Use for local single-checkout tasks in this repository (especially Unity C#, UI, Scenes, Assets, or Blender where workers edit the current branch directly alongside a running Unity Editor and submodules). Follow Sections 1–4 below.
+3. **Mode 1 — Local Primary-Checkout Manifest (`orca_dispatch`):** Use for local single-checkout tasks in this repository (TypeScript, PixiJS v8, HTML/CSS UI, Audio, or Tests where workers edit the current branch directly). Follow Sections 1–4 below.
 
 ---
 
@@ -119,7 +119,7 @@ Keep the coordinator session on a mid/low baseline (`Hydrogen Medium` / `Sol Low
 3. **Phase 3 — Dispatch & Pre-Flight Questions (Coordinator):** Start workers (`orca_worker_start --confirm` verifies turn-start in Python); batch any worker questions to the user once.
 4. **Phase 4 — Verification, Approval & Recovery:**
    - **Non-blocking batch verification:** Workers run Tier 0 checks, push `<feature-branch>`, and send `worker_done` (launched with `--keep-open` so they stay addressable until batch `PASS`, then released via `worker-release`; if a remote/unflagged worker auto-closes after 2 min, spawn a scoped fix-up `worker-start` on `<feature-branch>`). Each machine's Reviewer+Tester pair batch-merges ready branches into `candidate/<machine>`, runs Tier 1/2 tests, and sends a **<150-token pointer-only JSON report** (`{"task","status","sha","tests","files","report"}` — never paste diffs or full logs inline) to the brain. On `PASS`, the brain merges and releases workers; on `FAIL`, isolate the failing slice and dispatch a fix.
-   - Run the Unity test wrapper (`Packages/com.jonasangames.orcatesthook/Tools~/run-unity-tests.ps1` / `.sh`) first, capture exit code and reason, and use documented live Editor fallback only for the exact open-project lock (`is already open in a running Editor`, exit `6`); preserve scope, checks, fresh result binding, and review.
+   - Run `npm run build`, `npx vitest run --reporter=dot`, and `npx playwright test --reporter=line` (starting the local mock server at `C:\Users\jonat\Documents\challenge-coinflip` when running live WebSocket E2E tests), capture exit code and reason, and preserve scope, checks, fresh result binding, and review.
    - An implementation runner rejects zero-diff verification: route independent evidence-only verification through its verification mechanism and test-authoring through an implementation slice; never manufacture a diff.
    - Repeated tests can expose state leakage; report exact failing test names and evidence instead of bypassing them.
    - On `FAIL` (`Retry #1`), the coordinator forwards the exact error to the worker.
@@ -172,7 +172,7 @@ Write `.orca/tasks/<task_id>.json`:
 - `prompt`: self-contained implementation instructions. Reference skills by name. Never duplicate skill rules.
 - `frontier_model` (optional): `"gpt"` or `"claude"` (selects the frontier model for confirmation/routing fallback; defaults to `default_frontier`)
 - `subtasks` (optional): `[{ "id": "asset", "prompt": "..." }, ...]`. Each slice becomes a Choice question for Jev.
-- `owns` (optional, per subtask; on the parent for an unsliced task): repo-relative paths or globs the slice may edit, e.g. `["Assets/Scripts/UI/**"]`. Slices run in parallel only when every one declares `owns` and the paths are disjoint; a slice without `owns` runs alone. Give each slice the narrowest paths it needs, and never let two slices own the same file.
+- `owns` (optional, per subtask; on the parent for an unsliced task): repo-relative paths or globs the slice may edit, e.g. `["src/features/coinflip/**"]`. Slices run in parallel only when every one declares `owns` and the paths are disjoint; a slice without `owns` runs alone. Give each slice the narrowest paths it needs, and never let two slices own the same file.
 - `depends_on` (optional, per subtask): slice ids that must finish first (for example the slice that defines a contract before the slices that use it). No cycles; a failed dependency fails its dependents.
 - `gate` (optional, per subtask): `{ "question": "...", "options": ["a", "b"] }`, only for a decision that genuinely belongs to the user. The slice does not start until it is answered, and the answer is given to the worker.
 - `skills` (optional, on parent or per subtask): `["skill-a", ...]` to inject only the 1–2 skills needed for this slice instead of all `domain_skills[domain]`.
@@ -215,7 +215,7 @@ Runtime behavior is enforced by the dispatch scripts. Invariants: completion cou
 | File | Holds | Read when |
 |---|---|---|
 | `references/cross-computer-orchestration.md` | Cross-computer Runs, DAGs, `--on`/`--environment`/`--host`, automated handoffs, provider fallback, `worker_done` loop | using Mode 2 for remote hosts, paired environments, worktrees, or Orca native DAGs |
-| `references/unity-verification-flow.md` | Review gate, dedicated test worker, Editor GO tokens, headless verification, candidate merges | Mode 2 runs that change Unity code, scenes or assets |
+| `references/web-verification-flow.md` | Review gate, dedicated test worker, Tier 0/1/2 Vite/Vitest/Playwright verification, candidate merges | Mode 2 runs that change TypeScript, PixiJS, UI, audio, or assets |
 | `references/run-governance.md` | Coordinator ledger, placement question, phase planning, time limits, `NEW TASK` follow-ups, quota fallback, role separation, acceptance safety, headless and liveness recovery, unsent prompts | planning or supervising any multi-worker Run |
 | `references/delivery-and-records.md` | Mode 1 delivery and records | debugging `orca_dispatch` delivery, receipts, stalls, tab handling, or cleanup |
 
@@ -242,22 +242,14 @@ Both Mode 1 and Mode 2 route through **Jev** by default. Use this table only whe
 
 | Request Characteristics | `domain` | `target_model_role` | `requires_visual_qa` |
 | :--- | :--- | :--- | :--- |
-| General C# mechanics, MonoBehaviours, ScriptableObjects | `"unity_csharp"` | `"unity_csharp"` | `false` |
-| UI systems, HUD, uGUI, UI Toolkit | `"ui"` | `"unity_ui"` | `false` |
-| Shader Graph, HLSL, URP | `"shaders"` | `"unity_shaders"` | `false` |
-| Audio, mixer DSP | `"audio"` | `"unity_audio"` | `false` |
-| Enemy behavior, NavMesh | `"ai_behavior"` | `"unity_ai"` | `false` |
-| Abilities, combat, status effects | `"gameplay"` | `"unity_gameplay"` | `false` |
-| Save, economy, wallets | `"save_economy"` | `"unity_save_economy"` | `false` |
-| Addressables, stage sockets | `"scene_loading"` | `"unity_scene"` | `false` |
-| Localization, string tables | `"localization"` | `"unity_localization"` | `false` |
-| Camera, input, accessibility | `"input_camera"` | `"unity_csharp"` | `false` |
-| Animation cues, Animator, timelines | `"animation"` | `"unity_animation"` | `false` |
-| Art direction, lighting, fog, palette | `"art_direction"` | `"unity_art_direction"` | `true` |
-| Blender / bpy / meshes | `"blender"` | `"blender_codegen"` | `true` |
-| EditMode/PlayMode tests | `"testing"` | `"unity_test"` | `false` |
-| Documentation, Markdown, guides | `"docs"` | `"docs"` | `false` |
-| Orchestration scripts, CLI tooling | `"coordination_tooling"` | `"coordination_tooling"` | `false` |
+| TypeScript architecture, WebSocket protocol, state machines, contracts, core services | `"ts_architecture"` | `"ts_core"` | `false` |
+| PixiJS v8 + `@pixi/ui` layouts, HTML/CSS HUD, responsive mobile/desktop screens | `"ui"` | `"pixi_ui"` | `true` |
+| `@pixi/sound` playback, mobile first-tap `AudioContext` unlock, audio cues | `"audio"` | `"pixi_audio"` | `false` |
+| GSAP timelines, PixiJS Ticker animations, Turbo/skip presentation | `"animation"` | `"pixi_animation"` | `true` |
+| Vite bundle splitting, Assets preloading, WebGL memory and mobile performance | `"optimization"` | `"pixi_optimization"` | `false` |
+| Vitest unit/protocol tests, Playwright E2E specs, mocks, fixtures | `"testing"` | `"ts_test"` | `false` |
+| Documentation, Markdown, guides, `DECISIONS.md`, `AI_LOG.md`, `ARCHITECTURE.md` | `"docs"` | `"docs"` | `false` |
+| Orchestration scripts, CLI tooling, workflow config | `"coordination_tooling"` | `"coordination_tooling"` | `false` |
 
 ---
 
@@ -285,10 +277,4 @@ When launched in the main project Orca tab with `.orca/tasks/<task_id>_frontier_
    non-zero with `CLEANUP_PENDING`, rerun it; the task is not complete until it succeeds.
 5. Abort: `python .orca/scripts/orca_cleanup.py <task_id> --abort` (keeps the Markdown records; leaves the current branch as it is).
 
----
 
-## 5. Unity Editor memory
-
-- **Tests:** an open Editor already holds its memory. Run EditMode/PlayMode tests through it without any free-RAM check.
-- **Builds:** a player build needs at least 1.5 GB free RAM. Below that, close the Editor (no unsaved scene or prefab), then build.
-- No dispatch, placement or cleanup script reads free RAM; the agent applies this rule before a build.

@@ -81,26 +81,26 @@ A dispatch or reply can be typed into an agent's composer but never submitted, o
 
 Use this instead of the same-branch contract whenever workers run in their own worktrees (`new-child`/`new-top-level`) or the user wants batched verification before merging:
 
-1. **Wave 0 & Spec:** Merge shared contracts/interfaces to `origin/<current_branch>` first when slices span computers. Each worker gets its own `<feature-branch>`, an explicit owned-file list, and an `editor: none | headless | live` affinity tag (never place two `editor: live` slices on the same host in the same wave).
-2. **Hand-in (non-blocking):** Worker commits only its owned files, runs Tier 0 checks (compile/lint/pure-C#), runs `git push -u origin <feature-branch>`, writes `.orca/tasks/<task_id>_report.json`, and sends `worker_done` (or moves to its next queued slice) without waiting for `APPROVED`. Start implementation workers with `--keep-open` so they stay addressable after `worker_done` until batch `PASS`; if a remote/unflagged worker auto-closes after 2 minutes, dispatch a scoped fix-up `worker-start` on `<feature-branch>` instead.
-3. **Per-machine Reviewer & Batch Test:** Each host's Reviewer+Tester pair fetches and batch-merges ready branches into `candidate/<machine>` (`--no-ff`), runs Tier 1 (headless EditMode) then Tier 2 (live Editor PlayMode), and sends a `<150`-token pointer-only verdict to the brain (isolating failures by assembly/test name or bisect).
-4. **Brain Merge on `PASS`:** Coordinator merges `candidate/machine-a` and `candidate/machine-b` into `<current_branch>` (`--no-ff`), runs final combined verification + Visual QA on whichever Editor is free, releases `--keep-open` workers (`orca orchestration worker-release --dispatch <id>`), and cleans worktrees.
+1. **Wave 0 & Spec:** Merge shared `src/contracts/` interfaces/DTOs to `origin/<current_branch>` first when slices span computers. Each worker gets its own `<feature-branch>` and an explicit owned-file list.
+2. **Hand-in (non-blocking):** Worker commits only its owned files, runs Tier 0 checks (`npm run build` and targeted `npx vitest run --reporter=dot`), runs `git push -u origin <feature-branch>`, writes `.orca/tasks/<task_id>_report.json`, and sends `worker_done` (or moves to its next queued slice) without waiting for `APPROVED`. Start implementation workers with `--keep-open` so they stay addressable after `worker_done` until batch `PASS`; if a remote/unflagged worker auto-closes after 2 minutes, dispatch a scoped fix-up `worker-start` on `<feature-branch>` instead.
+3. **Per-machine Reviewer & Batch Test:** Each host's Reviewer+Tester pair fetches and batch-merges ready branches into `candidate/<machine>` (`--no-ff`), runs Tier 1 (`npm test`) then Tier 2 (`npm run build && npx playwright test --reporter=line` against `vite preview`), and sends a `<150`-token pointer-only verdict to the brain (isolating failures by spec/test name or bisect).
+4. **Brain Merge on `PASS`:** Coordinator merges `candidate/machine-a` and `candidate/machine-b` into `<current_branch>` (`--no-ff`), runs final combined verification + Visual QA (`390×844` portrait + desktop screenshots), releases `--keep-open` workers (`orca orchestration worker-release --dispatch <id>`), and cleans worktrees.
 
 ### Worktree Disk Space
 
-A worktree checks out every tracked file of the repo and its submodules (several GB for a Unity repo). Never create worktrees by default; there is no fixed cap, only free space decides.
+A worktree checks out every tracked file of the repo. Never create worktrees by default; there is no fixed cap, only free space decides.
 
 1. Plan each host before any `worker-start`: `python .orca/scripts/orca_placement.py plan --workers <n>` locally, or `... plan --workers <n> --environment <env> --free-gb <free>` for a paired host. The size of one worktree is measured from the repo (`--size-gb` overrides). Free space is that of the **drive holding the worktrees folder** (next to existing Orca worktrees, or `--worktree-dir`), not of the main checkout; on a paired host read that drive's free space there. `placement.reserve_gb` in `orchestrator_config.json` (default 2) stays free.
 2. Worker 1 on a host uses the existing checkout on the current branch (`--worktree id:<repo_id>::<path>` remote, `current` local). Each extra worker gets `new-child`/`new-top-level` only if the plan says it fits; the rest wait (exit 3).
-3. A local main checkout that serves Unity test overlays stays limited to one writer, per the overlay rule below.
+3. Keep the local main checkout limited to one writer when running shared build/test passes.
 4. When a Task completes and its branch is merged, release its worktree right away: `python .orca/scripts/orca_placement.py cleanup --run <run_id>` (dry run), then `--apply`. It maps each Task to its workspace through `worker-list`, removes only worktrees that `git status` reports fully clean (untracked files and submodules included; `--force` is then passed because git won't otherwise remove a worktree with submodules), skips main checkouts and unmerged branches, keeps branches, and lists remote worktrees for removal on that host by hand.
 5. A `worker-start` that fails with a reply over 4 MB or `worktree_create` usually means the host's disk is full: stop, report free space to the user, and fence the attempt.
 
 ### Remote Placement Fallbacks
 
 - On slow drives, create worktrees one at a time yourself: `git worktree add -b <branch> <path> origin/<integration>` (minutes each), then start each worker in it with `--worktree path:<path>` (`--retry-of` for a failed start). A start stopped mid-checkout leaves a locked, half-filled worktree: delete its stale `.git/worktrees/<name>/index.lock`, then `git -C <path> reset --hard HEAD`.
-- Worktree creation of a large Unity repo can exceed Orca's 180 s Git limit (`failedStage=worktree_create`). Abandon the failed attempt, then either ask the user to set `ORCA_WORKTREE_ADD_TIMEOUT_MS` on that host and restart Orca, or have the worker create its own worktree with `git worktree add` (run in the background; it can take several minutes) from a neutral workspace.
-- **Never place a writing worker in a main checkout that other workers' test overlays use.** The Orca test hook overlays worktree changes into the main checkout and takes "Editor session changes" back afterwards. Writes or branch switches there during a lease are taken back into the leasing worktree and can delete its uncommitted files. A main checkout is only safe for read-only workers (such as a test agent writing under `Temp/`), or when no other worktree on that host runs tests.
+- Worktree creation on a slow drive or large repo can exceed Orca's 180 s Git limit (`failedStage=worktree_create`). Abandon the failed attempt, then either ask the user to set `ORCA_WORKTREE_ADD_TIMEOUT_MS` on that host and restart Orca, or have the worker create its own worktree with `git worktree add` (run in the background) from a neutral workspace.
+- **Never place a writing worker in a main checkout that other workers' test runs use.** Writes or branch switches there during an active test run can corrupt test state. A main checkout is only safe for read-only workers, or when no other worktree on that host runs tests against it.
 - Workers commit their work in progress locally on their own branch after each step, so a take-back can't lose it.
 - New worktrees have no `graphify-out/graph.json`: point workers at the main checkout's graph on that host, and never run `graphify update` from a worktree.
 
@@ -109,7 +109,7 @@ A worktree checks out every tracked file of the repo and its submodules (several
 1. **Pre-flight question batch (multi-worker / ambiguous Runs):** Workers analyze their slice first; if any have questions, they send `ask` (or `ready_no_questions` when peers are still analyzing). The coordinator batches all questions to the user once, replies to each worker, and execution proceeds. Unambiguous single-worker tasks proceed immediately without a pre-flight pause.
 2. **Start ready independent workers, then end your turn.** Do **not** run watch loops or `orca orchestration check` polling scripts.
 3. **Compact pointer-only messages (<150 tokens):** Write full test logs and diffs to `.orca/tasks/<task_id>_report.json`. Keep `worker_done` and `ask` bodies to compact JSON (`task`, `status`, `sha`, `tests`, `files`, `report`, concise `question`)—never paste full logs or diffs inline.
-4. **Per-machine batched verification & retry escalation:** Route completed branches to that host's Reviewer+Tester pair (`unity_test` / `code_audit`; or offload to an idle paired Editor). The reviewer batch-tests ready branches on `candidate/<machine>` (Tier 1 headless, then Tier 2 live) and sends a `<150`-token JSON report to the brain. On `PASS`, the brain merges and releases `--keep-open` workers (`worker-release`). On `FAIL` (`Retry #1`), forward the exact failure to the kept-open worker (or start a fresh scoped fix-up `worker-start` on `<feature-branch>` if the remote/2-minute auto-release closed it); on `Retry >= #2`, delegate root-cause diagnosis to a `pro`/`high` planner subagent before re-dispatching.
+4. **Per-machine batched verification & retry escalation:** Route completed branches to that host's Reviewer+Tester pair (`ts_test` / `reviewer_code`). The reviewer batch-tests ready branches on `candidate/<machine>` (Tier 1 Vitest, then Tier 2 Playwright) and sends a `<150`-token JSON report to the brain. On `PASS`, the brain merges and releases `--keep-open` workers (`worker-release`). On `FAIL` (`Retry #1`), forward the exact failure to the kept-open worker (or start a fresh scoped fix-up `worker-start` on `<feature-branch>` if the remote/2-minute auto-release closed it); on `Retry >= #2`, delegate root-cause diagnosis to a `pro`/`high` planner subagent before re-dispatching.
 5. **DAG Termination Gate & 220K Input Handoff:** Orca wakes the coordinator on `worker_done`, `question`, and `escalation`. Never enter Phase 5 or write a final summary until `task-list --run <run_id> --json` confirms **zero** `pending`/`ready`/`running`/`unsettled` tasks. Keep the thread append-only for prompt caching, and rotate to a fresh coordinator session with only unsettled task state if **input** tokens reach **200K–220K** (avoiding the 272K input pricing cliff). When every Task settles, write the Final Report file and give the user its path plus a short summary with open blockers (see SKILL.md).
 
 ## 4. Automated Cross-Computer Handoffs
@@ -136,8 +136,8 @@ Or target by project + host setup:
 orca worktree create --project <project_id_or_name> --host <host> --name <wt_name> --no-parent --agent <agent> --prompt "<context>" --json
 ```
 
-### Unity & Submodule Constraint
-On Unity checkouts with package submodules and a running Unity Editor, linked worktrees lack `Library/` and initialized submodules unless configured by repo setup hooks (`--setup run`). Use Mode 1 (`orca_dispatch`) for local Unity Editor work, and Mode 2 for cross-computer hosts or repos whose setup supports worktrees.
+### Worktree Setup Constraint
+Linked worktrees do not share untracked `node_modules/` unless configured by repo setup hooks (`--setup run`, e.g., `npm ci`). Use Mode 1 (`orca_dispatch`) for local primary-checkout work, and Mode 2 for cross-computer hosts or worktrees with setup hooks.
 
 ## 5. Inspection, Follow-Ups, Recovery & Cleanup
 
@@ -204,7 +204,7 @@ Providers are **Codex**, **Claude**, and **Antigravity**; each has separate usag
 
 - **Switch procedure (act without asking the user):**
   1. Tell the limited worker to commit/push what it has and go idle; if it cannot act, take its state from git and its terminal.
-  2. Wait for any running Unity Editor overlay, test run, or take-back on that worktree to finish.
+  2. Wait for any running build, test run, or verification on that worktree to finish.
   3. Fence the old worker (`worker-stop --dispatch <old>` or `worker-abandon --dispatch <old>`) before another writer enters the same worktree. Never run two writers in one worktree.
   4. Before `worker-start`, write down old family -> new family -> resolved ID and verify both families against the same table row. Start the corresponding agent in the **same worktree and branch** with a brief naming the old dispatch, last SHA, open steps, and task rules.
   5. Verify the start per section 3 ("Start & Submission Guard"): check drafts, handle `outcome_unknown` with the one-submit or single-brief procedure, and confirm `working`.

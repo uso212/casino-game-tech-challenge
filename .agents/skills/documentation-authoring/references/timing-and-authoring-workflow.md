@@ -17,11 +17,11 @@ Never author or modify documentation during active implementation, early prototy
 ## Step-by-Step Execution Sequence
 
 1. **Implement Feature / Bugfix / Asset Work:**
-   - Complete all code, prefab, scene, or config modifications.
+   - Complete all code, asset, or config modifications.
 2. **Verify & Validate:**
-   - Confirm Unity Editor status is `ready` with no compiler errors.
-   - Run relevant Unity tests (EditMode/PlayMode via `@orca-unity-tests`).
-   - Check console logs and inspect Game view if visual elements were touched.
+   - Confirm `npm run build` (oxlint + `tsc` + Vite build) passes cleanly with zero errors.
+   - Run relevant Vitest and Playwright tests (via `web-playable-tests`).
+   - Check console logs (`0` `pageerror`/`console.error`) and inspect `390×844` portrait + desktop screenshots if visual elements were touched.
 3. **Audit Documentation Needs:**
    - Identify existing `.md` files that describe the changed systems.
    - Determine if new documentation or modular sub-files are required.
