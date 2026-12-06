@@ -40,6 +40,7 @@ export function createInitialRoundState(
     pendingQuoteReqId: null,
     quoteRefreshQueued: false,
     quote: null,
+    submittedQuoteMultiplier: null,
     activeRound: null,
     activePlaybackToken: null,
     turbo: options?.turbo ?? false,
@@ -126,6 +127,7 @@ function failAckRecovery(
       pendingQuoteReqId: null,
       quoteRefreshQueued: false,
       quote: null,
+      submittedQuoteMultiplier: null,
       isSlow: false,
       ackRecoveryRoundId: roundId,
       ackRecoveryAttempts: attempts,
@@ -162,6 +164,7 @@ function enterOpenRoundRecovery(
       pendingQuoteReqId: null,
       quoteRefreshQueued: false,
       quote: null,
+      submittedQuoteMultiplier: null,
       isSlow: false,
       ackRecoveryRoundId: ackBudget.roundId,
       ackRecoveryAttempts: ackBudget.attempts,
@@ -218,6 +221,7 @@ function escalateToResume(
       pendingQuoteReqId: null,
       quoteRefreshQueued: false,
       quote: null,
+      submittedQuoteMultiplier: null,
       isSlow: false,
       ackRecoveryRoundId: ackBudget.roundId,
       ackRecoveryAttempts: ackBudget.attempts,
@@ -306,6 +310,7 @@ export const roundReducer: RoundReducer = (
         isSlow: false,
         pendingReqId: null,
         quote: null,
+        submittedQuoteMultiplier: null,
         pendingQuoteReqId: null,
         quoteRefreshQueued: false,
         repriceNotice: null,
@@ -386,6 +391,7 @@ export const roundReducer: RoundReducer = (
             isSlow: false,
             pendingReqId: null,
             quote: null,
+            submittedQuoteMultiplier: null,
             pendingQuoteReqId: null,
             quoteRefreshQueued: false,
           },
@@ -409,6 +415,7 @@ export const roundReducer: RoundReducer = (
         isSlow: false,
         pendingReqId: null,
         quote: null,
+        submittedQuoteMultiplier: null,
         pendingQuoteReqId: null,
         quoteRefreshQueued: false,
         ackRecoveryRoundId: null,
@@ -591,6 +598,24 @@ export const roundReducer: RoundReducer = (
       return [nextBase, []];
     }
 
+    case "RETRY_QUOTE": {
+      if (
+        (state.phase !== "Idle" && state.phase !== "Settled") ||
+        state.balance === null ||
+        state.sessionReplaced ||
+        state.quote !== null ||
+        state.pendingQuoteReqId !== null ||
+        !isValidBet(state.bet) ||
+        (state.pendingReqId?.startsWith("hello-") ?? false)
+      ) {
+        return [state, []];
+      }
+      return issueQuote({
+        ...state,
+        lastError: null,
+      });
+    }
+
     case "SET_TURBO": {
       const nextState: RoundState = {
         ...state,
@@ -642,6 +667,7 @@ export const roundReducer: RoundReducer = (
           requestGeneration: nextReqGen,
           pendingReqId: reqId,
           quoteRefreshQueued: false,
+          submittedQuoteMultiplier: state.quote.multiplier,
           activeRound: null,
           activePlaybackToken: null,
           isSlow: false,
@@ -678,9 +704,11 @@ export const roundReducer: RoundReducer = (
         return [state, []];
       }
 
+      const quoteMultiplier =
+        state.submittedQuoteMultiplier ?? state.quote?.multiplier;
       const repriceNotice =
-        state.quote !== null
-          ? detectReprice(state.quote.multiplier, event.round.multiplier)
+        quoteMultiplier !== undefined
+          ? detectReprice(quoteMultiplier, event.round.multiplier)
           : null;
       const playbackToken = makePlaybackToken(
         state.connectionGeneration,
@@ -693,6 +721,7 @@ export const roundReducer: RoundReducer = (
           ...state,
           phase: "Presenting",
           pendingReqId: null,
+          submittedQuoteMultiplier: null,
           activeRound: event.round,
           activePlaybackToken: playbackToken,
           isSlow: false,
@@ -926,29 +955,7 @@ export const roundReducer: RoundReducer = (
         (state.phase === "Idle" || state.phase === "Settled") &&
         state.pendingQuoteReqId !== null
       ) {
-        const nextBase: RoundState = {
-          ...state,
-          pendingQuoteReqId: null,
-          quoteRefreshQueued: false,
-          quote: event.code === "QUOTE_EXPIRED" ? null : state.quote,
-          lastError: error,
-        };
-        if (
-          state.quoteRefreshQueued &&
-          isValidBet(state.bet) &&
-          !state.sessionReplaced &&
-          state.balance !== null
-        ) {
-          const [nextState, quoteEffects] = issueQuote({
-            ...nextBase,
-            quote: null,
-          });
-          return [
-            nextState,
-            [{ type: "CANCEL_TIMER", id: "quote_deadline" }, ...quoteEffects],
-          ];
-        }
-        return [nextBase, [{ type: "CANCEL_TIMER", id: "quote_deadline" }]];
+        return escalateToResume(state, error);
       }
 
       const nextPhase =
@@ -971,6 +978,8 @@ export const roundReducer: RoundReducer = (
         phase: nextPhase,
         pendingReqId: null,
         quote: event.code === "QUOTE_EXPIRED" ? null : state.quote,
+        submittedQuoteMultiplier:
+          state.phase === "Requesting" ? null : state.submittedQuoteMultiplier,
         isSlow: false,
         lastError: error,
       };
@@ -1039,6 +1048,7 @@ export const roundReducer: RoundReducer = (
             pendingQuoteReqId: null,
             quoteRefreshQueued: false,
             quote: null,
+            submittedQuoteMultiplier: null,
             isSlow: false,
             sessionReplaced: true,
           },
@@ -1056,6 +1066,7 @@ export const roundReducer: RoundReducer = (
             pendingQuoteReqId: null,
             quoteRefreshQueued: false,
             quote: null,
+            submittedQuoteMultiplier: null,
             isSlow: false,
           },
           baseEffects,
@@ -1078,6 +1089,7 @@ export const roundReducer: RoundReducer = (
           pendingQuoteReqId: null,
           quoteRefreshQueued: false,
           quote: null,
+          submittedQuoteMultiplier: null,
           isSlow: false,
           ackRecoveryRoundId: ackBudget.roundId,
           ackRecoveryAttempts: ackBudget.attempts,
@@ -1125,6 +1137,7 @@ export const roundReducer: RoundReducer = (
           pendingQuoteReqId: null,
           quoteRefreshQueued: false,
           quote: null,
+          submittedQuoteMultiplier: null,
           isSlow: false,
           ackRecoveryRoundId: null,
           ackRecoveryAttempts: 0,

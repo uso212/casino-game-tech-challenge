@@ -14,6 +14,16 @@ function requiredElement<T extends HTMLElement>(id: string): T {
   return element as T;
 }
 
+function isQuoteRetryEligible(state: RoundState): boolean {
+  return (
+    (state.phase === "Idle" || state.phase === "Settled") &&
+    state.quote === null &&
+    state.pendingQuoteReqId === null &&
+    state.lastError !== null &&
+    !state.sessionReplaced
+  );
+}
+
 /** Binds accessible HTML controls and renders the round store state. */
 export class HtmlCoinflipControls {
   readonly #listeners = new AbortController();
@@ -79,7 +89,12 @@ export class HtmlCoinflipControls {
     );
     this.#takeover.addEventListener(
       "click",
-      () => dispatch({ type: "TAKEOVER_REQUESTED" }),
+      () =>
+        dispatch(
+          isQuoteRetryEligible(store.getState())
+            ? { type: "RETRY_QUOTE" }
+            : { type: "TAKEOVER_REQUESTED" },
+        ),
       options,
     );
   }
@@ -95,11 +110,12 @@ export class HtmlCoinflipControls {
       String(state.selectedPick === "tails"),
     );
     this.#turbo.checked = state.turbo;
-    const showRetry =
+    const showRecoveryRetry =
       state.phase === "Recovering" &&
       state.pendingReqId === null &&
       state.lastError !== null &&
       !state.sessionReplaced;
+    const showRetry = showRecoveryRetry || isQuoteRetryEligible(state);
     this.#takeover.hidden = !state.sessionReplaced && !showRetry;
     this.#takeover.disabled = false;
     this.#takeover.textContent = showRetry ? "Retry" : "Use this tab";
@@ -134,8 +150,8 @@ export class HtmlCoinflipControls {
       : state.isSlow
         ? "Waiting for the server…"
         : state.phase === "Recovering"
-          ? showRetry
-            ? state.lastError.message
+          ? showRecoveryRetry
+            ? (state.lastError?.message ?? "Connecting…")
             : "Connecting…"
           : (state.lastError?.message ??
             (state.balance === null

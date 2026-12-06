@@ -74,6 +74,7 @@ export interface RoundState {
   readonly pendingQuoteReqId: string | null;
   readonly quoteRefreshQueued: boolean;
   readonly quote: QuoteSnapshot | null;
+  readonly submittedQuoteMultiplier: number | null;
   readonly activeRound: RoundDto | null;
   readonly activePlaybackToken: string | null;
   readonly turbo: boolean;
@@ -110,6 +111,7 @@ export type RoundEvent =
    */
   | { readonly type: "SET_TURBO"; readonly turbo: boolean }
   | { readonly type: "FLIP_REQUESTED"; readonly nowMs: number }
+  | { readonly type: "RETRY_QUOTE" }
   | { readonly type: "SKIP_PRESENTATION" }
   | { readonly type: "TAKEOVER_REQUESTED" }
   | { readonly type: "SOCKET_OPENED"; readonly connectionGeneration: number }

@@ -42,6 +42,7 @@ describe("createInitialRoundState", () => {
       pendingQuoteReqId: null,
       quoteRefreshQueued: false,
       quote: null,
+      submittedQuoteMultiplier: null,
       activeRound: null,
       activePlaybackToken: null,
       turbo: false,
@@ -1465,7 +1466,7 @@ describe("roundReducer", () => {
     ]);
   });
 
-  it("clears pendingQuoteReqId and cancels quote_deadline on reqId-less ERROR_RECEIVED in Idle/Settled", () => {
+  it("escalates reqId-less ERROR_RECEIVED in Idle/Settled with pendingQuoteReqId to RESUME", () => {
     const waitingQuote: RoundState = {
       ...createInitialRoundState({ sessionId: "sess-1", bet: 5 }),
       phase: "Idle",
@@ -1482,14 +1483,21 @@ describe("roundReducer", () => {
       connectionGeneration: 0,
       requestGeneration: 0,
     });
-    expect(afterErr.phase).toBe("Idle");
+    expect(afterErr.phase).toBe("Recovering");
+    expect(afterErr.connectionGeneration).toBe(1);
     expect(afterErr.pendingQuoteReqId).toBeNull();
     expect(afterErr.quoteRefreshQueued).toBe(false);
     expect(afterErr.lastError).toEqual({
       code: "INTERNAL",
       message: "Upstream quote failure",
     });
-    expect(errEffects).toEqual([{ type: "CANCEL_TIMER", id: "quote_deadline" }]);
+    expect(errEffects).toEqual([
+      { type: "CANCEL_TIMER", id: "slow_hint" },
+      { type: "CANCEL_TIMER", id: "mutation_deadline" },
+      { type: "CANCEL_TIMER", id: "quote_debounce" },
+      { type: "CANCEL_TIMER", id: "quote_deadline" },
+      { type: "RESUME", sessionId: "sess-1", connectionGeneration: 1 },
+    ]);
   });
 
   it("bounds ack_round recovery attempts per round and requires manual TAKEOVER_REQUESTED after 3 failures", () => {
@@ -1643,7 +1651,7 @@ describe("roundReducer", () => {
     ]);
   });
 
-  it("consumes quoteRefreshQueued when reqId-less ERROR_RECEIVED clears pendingQuoteReqId", () => {
+  it("fences duplicate uncorrelated quote errors across RESUME without killing the new connection quote", () => {
     const inFlight: RoundState = {
       ...createInitialRoundState({ sessionId: "sess-1", bet: 1 }),
       phase: "Idle",
@@ -1668,20 +1676,53 @@ describe("roundReducer", () => {
       connectionGeneration: 0,
       requestGeneration: 0,
     });
-    expect(afterErr.pendingQuoteReqId).toBe("quote-0-1-2");
+    expect(afterErr.phase).toBe("Recovering");
+    expect(afterErr.connectionGeneration).toBe(1);
+    expect(afterErr.pendingQuoteReqId).toBeNull();
     expect(afterErr.quoteRefreshQueued).toBe(false);
     expect(afterErr.lastError).toEqual({
       code: "INTERNAL",
       message: "Quote failed",
     });
     expect(errEffects).toEqual([
+      { type: "CANCEL_TIMER", id: "slow_hint" },
+      { type: "CANCEL_TIMER", id: "mutation_deadline" },
+      { type: "CANCEL_TIMER", id: "quote_debounce" },
       { type: "CANCEL_TIMER", id: "quote_deadline" },
-      {
-        type: "SEND_MESSAGE",
-        message: { reqId: "quote-0-1-2", type: "get_quote", bet: 5 },
-      },
-      { type: "START_TIMER", id: "quote_deadline", delayMs: 8000 },
+      { type: "RESUME", sessionId: "sess-1", connectionGeneration: 1 },
     ]);
+
+    // Duplicate uncorrelated error from old connection generation 0 is fenced
+    const [afterDupErr, dupEffects] = roundReducer(afterErr, {
+      type: "ERROR_RECEIVED",
+      code: "INTERNAL",
+      message: "Duplicate quote failed",
+      connectionGeneration: 0,
+      requestGeneration: 0,
+    });
+    expect(afterDupErr).toBe(afterErr);
+    expect(dupEffects).toEqual([]);
+
+    const [opened] = roundReducer(afterDupErr, {
+      type: "SOCKET_OPENED",
+      connectionGeneration: 1,
+    });
+    const [welcomed, welcomeEffects] = roundReducer(opened, {
+      type: "WELCOME_RECEIVED",
+      reqId: "hello-1",
+      sessionId: "sess-1",
+      balance: 100,
+      openRound: null,
+      resumed: true,
+      connectionGeneration: 1,
+      requestGeneration: afterErr.requestGeneration,
+    });
+    expect(welcomed.phase).toBe("Idle");
+    expect(welcomed.pendingQuoteReqId).toBe("quote-1-1-2");
+    expect(welcomeEffects).toContainEqual({
+      type: "SEND_MESSAGE",
+      message: { reqId: "quote-1-1-2", type: "get_quote", bet: 5 },
+    });
   });
 
   it("gates QUOTE_CHANGED on completed handshake and emits only one get_quote after WELCOME_RECEIVED", () => {
@@ -1777,6 +1818,126 @@ describe("roundReducer", () => {
         (e) => e.type === "SEND_MESSAGE" && e.message.type === "place_round",
       ),
     ).toBe(false);
+  });
+
+  it("recovers from first-quote INTERNAL failure via RETRY_QUOTE and enables flip", () => {
+    const [opened] = roundReducer(createInitialRoundState({ bet: 5 }), {
+      type: "SOCKET_OPENED",
+      connectionGeneration: 0,
+    });
+    const [welcomed] = roundReducer(opened, {
+      type: "WELCOME_RECEIVED",
+      reqId: "hello-0",
+      sessionId: "sess-1",
+      balance: 100,
+      openRound: null,
+      resumed: false,
+      connectionGeneration: 0,
+      requestGeneration: 0,
+    });
+    expect(welcomed.pendingQuoteReqId).toBe("quote-0-0-1");
+
+    const [failedQuote, failEffects] = roundReducer(welcomed, {
+      type: "ERROR_RECEIVED",
+      reqId: "quote-0-0-1",
+      code: "INTERNAL",
+      message: "Quote service unavailable",
+      connectionGeneration: 0,
+      requestGeneration: 0,
+    });
+    expect(failedQuote.phase).toBe("Idle");
+    expect(failedQuote.quote).toBeNull();
+    expect(failedQuote.pendingQuoteReqId).toBeNull();
+    expect(failedQuote.lastError).toEqual({
+      code: "INTERNAL",
+      message: "Quote service unavailable",
+    });
+    expect(failEffects).toEqual([
+      { type: "CANCEL_TIMER", id: "quote_deadline" },
+    ]);
+
+    const [retrying, retryEffects] = roundReducer(failedQuote, {
+      type: "RETRY_QUOTE",
+    });
+    expect(retrying.lastError).toBeNull();
+    expect(retrying.pendingQuoteReqId).toBe("quote-0-0-2");
+    expect(retryEffects).toEqual([
+      {
+        type: "SEND_MESSAGE",
+        message: { reqId: "quote-0-0-2", type: "get_quote", bet: 5 },
+      },
+      { type: "START_TIMER", id: "quote_deadline", delayMs: 8000 },
+    ]);
+
+    const [quoted] = roundReducer(retrying, {
+      type: "QUOTE_RECEIVED",
+      reqId: "quote-0-0-2",
+      quoteId: "q-fresh",
+      bet: 5,
+      multiplier: 1.95,
+      expiresAt: "2026-12-06T00:05:00.000Z",
+      betGeneration: 0,
+      connectionGeneration: 0,
+    });
+    expect(quoted.quote?.quoteId).toBe("q-fresh");
+
+    const [requesting, flipEffects] = roundReducer(quoted, {
+      type: "FLIP_REQUESTED",
+      nowMs: Date.parse("2026-12-06T00:00:00.000Z"),
+    });
+    expect(requesting.phase).toBe("Requesting");
+    expect(requesting.submittedQuoteMultiplier).toBe(1.95);
+    expect(flipEffects).toContainEqual({
+      type: "SEND_MESSAGE",
+      message: {
+        reqId: "place-0-1",
+        type: "place_round",
+        bet: 5,
+        pick: "heads",
+        quoteId: "q-fresh",
+      },
+    });
+  });
+
+  it("preserves repriceNotice on ROUND_RECEIVED when QUOTE_EXPIRED fires during Requesting", () => {
+    const quoted: RoundState = {
+      ...createInitialRoundState({ sessionId: "sess-1", bet: 5 }),
+      phase: "Idle",
+      balance: 100,
+      quote: {
+        quoteId: "q-1",
+        bet: 5,
+        multiplier: 1.95,
+        expiresAt: "2026-12-06T00:00:10.000Z",
+        betGeneration: 0,
+      },
+    };
+
+    const [requesting] = roundReducer(quoted, {
+      type: "FLIP_REQUESTED",
+      nowMs: Date.parse("2026-12-06T00:00:05.000Z"),
+    });
+    expect(requesting.submittedQuoteMultiplier).toBe(1.95);
+
+    const [expiredDuringRequest] = roundReducer(requesting, {
+      type: "QUOTE_EXPIRED",
+      quoteId: "q-1",
+      expiresAt: "2026-12-06T00:00:10.000Z",
+      nowMs: Date.parse("2026-12-06T00:00:11.000Z"),
+    });
+    expect(expiredDuringRequest.quote).toBeNull();
+    expect(expiredDuringRequest.submittedQuoteMultiplier).toBe(1.95);
+
+    const [presenting] = roundReducer(expiredDuringRequest, {
+      type: "ROUND_RECEIVED",
+      reqId: "place-0-1",
+      round: makeRound({ multiplier: 1.9, payout: 9.5 }),
+      connectionGeneration: 0,
+      requestGeneration: 1,
+    });
+    expect(presenting.phase).toBe("Presenting");
+    expect(presenting.submittedQuoteMultiplier).toBeNull();
+    expect(presenting.repriceNotice).toEqual({ from: 1.95, to: 1.9 });
   });
 });
 
