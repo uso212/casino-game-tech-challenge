@@ -192,6 +192,16 @@ Append-only log of AI proposals, dispositions (`kept` | `changed` | `rejected`),
 - **Verification:** Captured `ackRecoveryRoundId` on `PRESENTATION_COMPLETE`, `SESSION_REPLACED`, and `SOCKET_DISCONNECTED` (`4009` and retry-exhausted branches) in `src/domain/reducer.ts`; preserved `Settled` `activeRound` (`state: "acked"`) and `repriceNotice` on `WELCOME_RECEIVED(resumed: true, openRound: null)` in `src/domain/reducer.ts`; implemented exact decimal-string `BigInt` multiplication and half-up cent rounding in `computeProjectedPayout` in `src/domain/validators.ts`; added unit tests in `tests/unit/domain/reducer.test.ts` and `tests/unit/domain/validators.test.ts`; verified with `npm run verify` and `npm run test:e2e`.
 - **Related D-##:** `D-10`
 
+## AI-20 Independent Review R2 Rejection and Escalation-Reset / Terminal-Session-Clear Fixes
+
+- **Tool:** Independent reviewer R2
+- **Prompt/context:** Review of `78ce2ca` on `feat/m2-recovery`.
+- **Proposed:** Ship `78ce2ca` with `RESUME` (`connectionGeneration !== 0`) leaving `#connected` true, heartbeat timers active, and the old socket open until `reconnect_backoff` fires, and terminal close tests omitting `sessionStorage` clearance assertions.
+- **Disposition:** `rejected`
+- **Why:** R2 returned `CHANGES_REQUESTED` for 1 major bug (`#runEffect` `case "RESUME"` with `connectionGeneration !== 0` did not immediately reset `#connected = false`, cancel `heartbeat_ping`/`heartbeat_pong`, or close the old socket, causing `visibilitychange` hidden->visible during backoff after `REQUEST_TIMEOUT`/`QUOTE_TIMEOUT` to drop `#pendingReconnectWhileHidden` and arm heartbeat against the old socket) and 1 minor gap (terminal close codes `4001`/`4004` in `composition-root.test.ts` did not assert `sessionStorage` cleared the persisted `sessionId`).
+- **Verification:** Updated `#runEffect` `case "RESUME"` in `src/app/CompositionRoot.ts` to immediately set `this.#connected = false`, cancel `heartbeat_ping` and `heartbeat_pong`, and call `this.#socket.close()` before `#isDocumentHidden()` or `reconnect_backoff`; added a fake-timer `QUOTE_TIMEOUT` and `REQUEST_TIMEOUT` `visibilitychange` regression test and `sessionStorage` clearance assertions for `4001`/`4004` in `tests/unit/app/composition-root.test.ts`; verified with `npm run verify` and `npm run test:e2e`.
+- **Related D-##:** `D-11`
+
 ## AI-21 Independent Review R3 Rejection and `stageReady`, Portrait Arc, Resize, Turbo Target, Audio Unlock, and Lockfile Fixes
 
 - **Tool:** Independent reviewer R3

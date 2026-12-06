@@ -192,6 +192,10 @@ export type RoundEvent =
   | { readonly type: "REQUEST_SLOW"; readonly requestGeneration: number }
   | { readonly type: "REQUEST_TIMEOUT"; readonly requestGeneration: number }
   | {
+      readonly type: "HEARTBEAT_TIMEOUT";
+      readonly connectionGeneration: number;
+    }
+  | {
       readonly type: "SOCKET_DISCONNECTED";
       readonly code: number;
       readonly connectionGeneration: number;
