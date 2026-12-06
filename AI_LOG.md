@@ -151,3 +151,13 @@ Append-only log of AI proposals, dispositions (`kept` | `changed` | `rejected`),
 - **Why:** R1h returned `CHANGES_REQUESTED` for 2 major bugs (first-quote `INTERNAL` failure leaving the player with no Retry action to recover, and `reqId`-less `ERROR_RECEIVED` re-issuing `get_quote` on the same connection where a duplicate uncorrelated error could kill the successor quote) and 1 minor bug (`QUOTE_EXPIRED` during `Requesting` clearing `state.quote` and dropping `repriceNotice` on `ROUND_RECEIVED`).
 - **Verification:** Added `RETRY_QUOTE` event and reducer/UI handling in `src/contracts/round.ts`, `src/domain/reducer.ts`, and `src/features/coinflip/HtmlCoinflipControls.ts`; routed `reqId`-less `ERROR_RECEIVED` with `pendingQuoteReqId !== null` in `Idle`/`Settled` through `escalateToResume` to fence old connection generations; snapshotted `submittedQuoteMultiplier` at `FLIP_REQUESTED` and used `state.submittedQuoteMultiplier ?? state.quote?.multiplier` in `ROUND_RECEIVED`; added unit tests in `tests/unit/domain/reducer.test.ts` and `tests/unit/features/html-coinflip-controls.test.ts`; verified with `npm run verify` and `npm run test:e2e`.
 - **Related D-##:** `D-10`
+
+## AI-16 Independent Review R1i Rejection and Ack-Budget / Quote-Bet / Reprice-Notice Fixes
+
+- **Tool:** Independent reviewer R1i
+- **Prompt/context:** Follow-up review of `8909f37` on `feat/m1-vertical-slice`.
+- **Proposed:** Ship `8909f37` with `nextAckRecoveryBudget` only charging `ackRecoveryAttempts` in `phase === "Acknowledging"`, `QUOTE_RECEIVED` storing quotes without verifying `event.bet === state.bet`, hardcoded `get_quote` bet in Playwright mocks, and `HtmlCoinflipControls` rendering only `repriceNotice.to`.
+- **Disposition:** `rejected`
+- **Why:** R1i returned `CHANGES_REQUESTED` for 2 major bugs (automatic `hello` timeout / `SOCKET_DISCONNECTED` loops bypassing `MAX_ACK_RECOVERY_ATTEMPTS` while `ackRecoveryRoundId !== null`, and `QUOTE_RECEIVED` accepting mismatched-bet quotes) and 1 minor UI bug (`repriceNotice` omitting `from`).
+- **Verification:** Charged `ackRecoveryAttempts` in `nextAckRecoveryBudget` when `state.phase === "Acknowledging" || state.ackRecoveryRoundId !== null`, rejected mismatched `event.bet !== state.bet` in `QUOTE_RECEIVED` with `RETRY_QUOTE` recovery, echoed `bet: request.bet` in `smoke.spec.ts` and `coinflip.spec.ts`, formatted `repriceNotice` with both `from` and `to` in `HtmlCoinflipControls.ts`, added unit tests in `tests/unit/domain/reducer.test.ts`, and verified with `npm run verify` and `npm run test:e2e`.
+- **Related D-##:** `D-10`

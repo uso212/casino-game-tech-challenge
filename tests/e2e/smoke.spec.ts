@@ -33,12 +33,11 @@ test("built playable boots without console or page errors", async ({
       };
       socket.onMessage((payload) => {
         const request: ClientMessage = JSON.parse(String(payload));
-        socket.send(
-          JSON.stringify({
-            ...replies[request.type],
-            reqId: request.reqId,
-          }),
-        );
+        const reply =
+          request.type === "get_quote"
+            ? { ...replies.get_quote, reqId: request.reqId, bet: request.bet }
+            : { ...replies[request.type], reqId: request.reqId };
+        socket.send(JSON.stringify(reply));
       });
     });
   }

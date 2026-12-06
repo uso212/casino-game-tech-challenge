@@ -161,7 +161,7 @@ export class HtmlCoinflipControls {
                 : state.phase === "Acknowledging"
                   ? "Confirming payout…"
                   : state.repriceNotice
-                    ? `Applied multiplier ${amount.format(state.repriceNotice.to)}×`
+                    ? `Multiplier changed from ${amount.format(state.repriceNotice.from)}x to ${amount.format(state.repriceNotice.to)}x`
                     : ""));
   }
 

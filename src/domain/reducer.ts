@@ -96,14 +96,14 @@ function nextAckRecoveryBudget(state: RoundState): {
   readonly attempts: number;
   readonly exceeded: boolean;
 } {
-  if (state.phase !== "Acknowledging") {
+  if (state.phase !== "Acknowledging" && state.ackRecoveryRoundId === null) {
     return {
       roundId: state.ackRecoveryRoundId,
       attempts: state.ackRecoveryAttempts,
       exceeded: false,
     };
   }
-  const roundId = state.activeRound?.id ?? null;
+  const roundId = state.activeRound?.id ?? state.ackRecoveryRoundId;
   const attempts =
     state.ackRecoveryRoundId === roundId ? state.ackRecoveryAttempts + 1 : 1;
   return {
@@ -547,6 +547,21 @@ export const roundReducer: RoundReducer = (
           quote: null,
         });
         return [nextState, quoteEffects];
+      }
+      if (event.bet !== state.bet) {
+        return [
+          {
+            ...state,
+            pendingQuoteReqId: null,
+            quoteRefreshQueued: false,
+            quote: null,
+            lastError: {
+              code: "INTERNAL",
+              message: "Quote bet mismatch. Retry.",
+            },
+          },
+          [{ type: "CANCEL_TIMER", id: "quote_deadline" }],
+        ];
       }
       return [
         {

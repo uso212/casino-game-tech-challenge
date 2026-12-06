@@ -1939,6 +1939,140 @@ describe("roundReducer", () => {
     expect(presenting.submittedQuoteMultiplier).toBeNull();
     expect(presenting.repriceNotice).toEqual({ from: 1.95, to: 1.9 });
   });
+
+  it("charges ackRecoveryAttempts on subsequent hello timeouts and disconnects while ackRecoveryRoundId is active", () => {
+    const round = {
+      id: "r-stuck",
+      bet: 5,
+      pick: "heads" as const,
+      outcome: "heads" as const,
+      won: true,
+      payout: 9.75,
+      appliedMultiplier: 1.95,
+    };
+    let state: RoundState = {
+      ...createInitialRoundState({ sessionId: "sess-1", bet: 5 }),
+      phase: "Acknowledging",
+      balance: 100,
+      connectionGeneration: 0,
+      requestGeneration: 2,
+      pendingReqId: "ack-0-2",
+      activeRound: round,
+    };
+
+    // Attempt 1: Acknowledging timeout -> Recovering + RESUME (connGen 1)
+    let effects: readonly Effect[];
+    [state, effects] = roundReducer(state, {
+      type: "REQUEST_TIMEOUT",
+      reqId: "ack-0-2",
+      connectionGeneration: 0,
+      requestGeneration: 2,
+    });
+    expect(state.phase).toBe("Recovering");
+    expect(state.ackRecoveryRoundId).toBe("r-stuck");
+    expect(state.ackRecoveryAttempts).toBe(1);
+    expect(effects.some((e) => e.type === "RESUME")).toBe(true);
+
+    // Attempt 2: SOCKET_OPENED -> hello times out (missing welcome) -> RESUME (connGen 2)
+    [state] = roundReducer(state, {
+      type: "SOCKET_OPENED",
+      connectionGeneration: state.connectionGeneration,
+    });
+    expect(state.pendingReqId).toMatch(/^hello-/);
+    [state, effects] = roundReducer(state, {
+      type: "REQUEST_TIMEOUT",
+      reqId: state.pendingReqId!,
+      connectionGeneration: state.connectionGeneration,
+      requestGeneration: state.requestGeneration,
+    });
+    expect(state.phase).toBe("Recovering");
+    expect(state.ackRecoveryRoundId).toBe("r-stuck");
+    expect(state.ackRecoveryAttempts).toBe(2);
+    expect(effects.some((e) => e.type === "RESUME")).toBe(true);
+
+    // Attempt 3: SOCKET_OPENED -> SOCKET_DISCONNECTED -> RESUME (connGen 3)
+    [state] = roundReducer(state, {
+      type: "SOCKET_OPENED",
+      connectionGeneration: state.connectionGeneration,
+    });
+    [state, effects] = roundReducer(state, {
+      type: "SOCKET_DISCONNECTED",
+      code: 1006,
+      reason: "drop",
+      connectionGeneration: state.connectionGeneration,
+    });
+    expect(state.phase).toBe("Recovering");
+    expect(state.ackRecoveryRoundId).toBe("r-stuck");
+    expect(state.ackRecoveryAttempts).toBe(3);
+    expect(effects.some((e) => e.type === "RESUME")).toBe(true);
+
+    // Attempt 4: SOCKET_OPENED -> hello times out -> stops at manual Retry gate (no RESUME)
+    [state] = roundReducer(state, {
+      type: "SOCKET_OPENED",
+      connectionGeneration: state.connectionGeneration,
+    });
+    const [halted, haltedEffects] = roundReducer(state, {
+      type: "REQUEST_TIMEOUT",
+      reqId: state.pendingReqId!,
+      connectionGeneration: state.connectionGeneration,
+      requestGeneration: state.requestGeneration,
+    });
+    expect(halted.phase).toBe("Recovering");
+    expect(halted.pendingReqId).toBeNull();
+    expect(halted.ackRecoveryRoundId).toBe("r-stuck");
+    expect(halted.ackRecoveryAttempts).toBe(4);
+    expect(halted.lastError).toEqual({
+      code: "INTERNAL",
+      message: "Unable to confirm round settlement. Retry to reconnect.",
+    });
+    expect(haltedEffects.some((e) => e.type === "RESUME")).toBe(false);
+  });
+
+  it("rejects QUOTE_RECEIVED when event.bet mismatches state.bet and allows immediate RETRY_QUOTE", () => {
+    const initial: RoundState = {
+      ...createInitialRoundState({ sessionId: "sess-1", bet: 10 }),
+      phase: "Idle",
+      balance: 100,
+      betGeneration: 2,
+      pendingQuoteReqId: "quote-0-1",
+      quoteRefreshQueued: false,
+      quote: null,
+    };
+
+    const [rejected, rejectEffects] = roundReducer(initial, {
+      type: "QUOTE_RECEIVED",
+      reqId: "quote-0-1",
+      quoteId: "q-mismatch",
+      bet: 5,
+      multiplier: 1.95,
+      expiresAt: "2030-01-01T00:00:00.000Z",
+      connectionGeneration: 0,
+      betGeneration: 2,
+    });
+    expect(rejected.quote).toBeNull();
+    expect(rejected.pendingQuoteReqId).toBeNull();
+    expect(rejected.lastError).toEqual({
+      code: "INTERNAL",
+      message: "Quote bet mismatch. Retry.",
+    });
+    expect(rejectEffects).toEqual([
+      { type: "CANCEL_TIMER", id: "quote_deadline" },
+    ]);
+
+    const [retried, retryEffects] = roundReducer(rejected, {
+      type: "RETRY_QUOTE",
+    });
+    expect(retried.lastError).toBeNull();
+    expect(retried.pendingQuoteReqId).not.toBeNull();
+    expect(
+      retryEffects.some(
+        (e) =>
+          e.type === "SEND_MESSAGE" &&
+          e.message.type === "get_quote" &&
+          e.message.bet === 10,
+      ),
+    ).toBe(true);
+  });
 });
 
 describe("createRoundStore", () => {

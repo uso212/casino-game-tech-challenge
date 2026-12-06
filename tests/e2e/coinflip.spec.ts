@@ -42,10 +42,11 @@ test("settles one server-confirmed coin flip", async ({ page }, testInfo) => {
       };
       socket.onMessage((payload) => {
         const request: ClientMessage = JSON.parse(String(payload));
-        const reply = JSON.stringify({
-          ...replies[request.type],
-          reqId: request.reqId,
-        });
+        const reply = JSON.stringify(
+          request.type === "get_quote"
+            ? { ...replies.get_quote, reqId: request.reqId, bet: request.bet }
+            : { ...replies[request.type], reqId: request.reqId },
+        );
         sent.push(request);
         received.push(JSON.parse(reply));
         socket.send(reply);
