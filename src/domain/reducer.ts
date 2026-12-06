@@ -1,0 +1,686 @@
+import type {
+  CoinPick,
+  Effect,
+  RoundEvent,
+  RoundReducer,
+  RoundState,
+} from "../contracts/index.ts";
+import { detectReprice, isQuoteExpired, isValidBet } from "./validators.ts";
+
+const CLIENT_VERSION = "0.1.0";
+const QUOTE_DEBOUNCE_MS = 150;
+const SLOW_HINT_MS = 2500;
+const MUTATION_DEADLINE_MS = 8000;
+
+/** Options for creating the initial `RoundState`. */
+export interface InitialRoundStateOptions {
+  readonly sessionId?: string | null;
+  readonly selectedPick?: CoinPick;
+  readonly bet?: number;
+  readonly turbo?: boolean;
+}
+
+/** Creates the initial immutable `RoundState` for the coin-flip domain. */
+export function createInitialRoundState(
+  options?: InitialRoundStateOptions,
+): RoundState {
+  return {
+    phase: "Idle",
+    sessionId: options?.sessionId ?? null,
+    balance: null,
+    selectedPick: options?.selectedPick ?? "heads",
+    bet: options?.bet ?? 1,
+    betGeneration: 0,
+    requestGeneration: 0,
+    connectionGeneration: 0,
+    pendingReqId: null,
+    quote: null,
+    activeRound: null,
+    activePlaybackToken: null,
+    turbo: options?.turbo ?? false,
+    resumed: false,
+    sessionReplaced: false,
+    isSlow: false,
+    repriceNotice: null,
+    lastError: null,
+  };
+}
+
+function makeQuoteEffect(state: RoundState): Effect {
+  return {
+    type: "SEND_MESSAGE",
+    message: {
+      reqId: `quote-${state.connectionGeneration}-${state.betGeneration}`,
+      type: "get_quote",
+      bet: state.bet,
+    },
+  };
+}
+
+function makePlaybackToken(
+  connectionGeneration: number,
+  requestGeneration: number,
+  roundId: string,
+): string {
+  return `pb-${connectionGeneration}-${requestGeneration}-${roundId}`;
+}
+
+/** Pure state transition function for authoritative coin-flip round logic. */
+export const roundReducer: RoundReducer = (
+  state: RoundState,
+  event: RoundEvent,
+): readonly [RoundState, readonly Effect[]] => {
+  switch (event.type) {
+    case "SOCKET_OPENED": {
+      if (event.connectionGeneration !== state.connectionGeneration) {
+        return [state, []];
+      }
+      const reqId = `hello-${state.connectionGeneration}`;
+      return [
+        {
+          ...state,
+          pendingReqId: reqId,
+        },
+        [
+          {
+            type: "SEND_MESSAGE",
+            message: {
+              reqId,
+              type: "hello",
+              clientVersion: CLIENT_VERSION,
+            },
+          },
+        ],
+      ];
+    }
+
+    case "WELCOME_RECEIVED": {
+      if (event.connectionGeneration !== state.connectionGeneration) {
+        return [state, []];
+      }
+      const baseState: RoundState = {
+        ...state,
+        sessionId: event.sessionId,
+        balance: event.balance,
+        resumed: event.resumed,
+        sessionReplaced: false,
+        lastError: null,
+        isSlow: false,
+        pendingReqId: null,
+      };
+
+      if (event.openRound !== null) {
+        const playbackToken = makePlaybackToken(
+          state.connectionGeneration,
+          state.requestGeneration,
+          event.openRound.id,
+        );
+        return [
+          {
+            ...baseState,
+            phase: "Presenting",
+            activeRound: event.openRound,
+            activePlaybackToken: playbackToken,
+          },
+          [
+            {
+              type: "START_PRESENTATION",
+              round: event.openRound,
+              playbackToken,
+              turbo: state.turbo,
+            },
+          ],
+        ];
+      }
+
+      return [
+        {
+          ...baseState,
+          phase: "Idle",
+          activeRound: null,
+          activePlaybackToken: null,
+        },
+        [makeQuoteEffect(baseState)],
+      ];
+    }
+
+    case "OPEN_ROUND_RECEIVED": {
+      if (
+        event.connectionGeneration !== state.connectionGeneration ||
+        event.requestGeneration !== state.requestGeneration
+      ) {
+        return [state, []];
+      }
+      if (event.round !== null) {
+        const playbackToken = makePlaybackToken(
+          state.connectionGeneration,
+          state.requestGeneration,
+          event.round.id,
+        );
+        return [
+          {
+            ...state,
+            phase: "Presenting",
+            activeRound: event.round,
+            activePlaybackToken: playbackToken,
+            resumed: event.resumed ?? state.resumed,
+            isSlow: false,
+            pendingReqId: null,
+          },
+          [
+            {
+              type: "START_PRESENTATION",
+              round: event.round,
+              playbackToken,
+              turbo: state.turbo,
+            },
+          ],
+        ];
+      }
+      return [
+        {
+          ...state,
+          phase: "Idle",
+          activeRound: null,
+          activePlaybackToken: null,
+          resumed: event.resumed ?? state.resumed,
+          isSlow: false,
+          pendingReqId: null,
+        },
+        [makeQuoteEffect(state)],
+      ];
+    }
+
+    case "SELECT_PICK": {
+      return [
+        {
+          ...state,
+          selectedPick: event.pick,
+        },
+        [],
+      ];
+    }
+
+    case "SET_BET": {
+      if (!isValidBet(event.bet) || event.bet === state.bet) {
+        return [state, []];
+      }
+      const nextBetGen = state.betGeneration + 1;
+      return [
+        {
+          ...state,
+          bet: event.bet,
+          betGeneration: nextBetGen,
+          quote: null,
+          repriceNotice: null,
+        },
+        [
+          { type: "CANCEL_TIMER", id: "quote_debounce" },
+          {
+            type: "START_TIMER",
+            id: "quote_debounce",
+            delayMs: QUOTE_DEBOUNCE_MS,
+          },
+        ],
+      ];
+    }
+
+    case "QUOTE_RECEIVED": {
+      if (
+        event.connectionGeneration !== state.connectionGeneration ||
+        event.betGeneration !== state.betGeneration
+      ) {
+        return [state, []];
+      }
+      return [
+        {
+          ...state,
+          quote: {
+            quoteId: event.quoteId,
+            bet: event.bet,
+            multiplier: event.multiplier,
+            expiresAt: event.expiresAt,
+            betGeneration: event.betGeneration,
+          },
+        },
+        [],
+      ];
+    }
+
+    case "QUOTE_EXPIRED": {
+      if (
+        state.quote === null ||
+        state.quote.quoteId !== event.quoteId ||
+        !isQuoteExpired({ expiresAt: event.expiresAt, nowMs: event.nowMs })
+      ) {
+        return [state, []];
+      }
+      const nextState: RoundState = {
+        ...state,
+        quote: null,
+      };
+      const effects: Effect[] =
+        state.phase === "Idle" || state.phase === "Settled"
+          ? [makeQuoteEffect(nextState)]
+          : [];
+      return [nextState, effects];
+    }
+
+    case "SET_TURBO": {
+      const nextState: RoundState = {
+        ...state,
+        turbo: event.turbo,
+      };
+      if (
+        event.turbo === true &&
+        state.phase === "Presenting" &&
+        state.activeRound !== null &&
+        state.activePlaybackToken !== null
+      ) {
+        return [
+          nextState,
+          [
+            {
+              type: "SKIP_PLAYBACK",
+              roundId: state.activeRound.id,
+              playbackToken: state.activePlaybackToken,
+            },
+          ],
+        ];
+      }
+      return [nextState, []];
+    }
+
+    case "FLIP_REQUESTED": {
+      if (state.phase !== "Idle" && state.phase !== "Settled") {
+        return [state, []];
+      }
+      if (
+        state.quote === null ||
+        state.quote.bet !== state.bet ||
+        state.quote.betGeneration !== state.betGeneration ||
+        isQuoteExpired({
+          expiresAt: state.quote.expiresAt,
+          nowMs: event.nowMs,
+        })
+      ) {
+        return [state, []];
+      }
+
+      const nextReqGen = state.requestGeneration + 1;
+      const reqId = `place-${state.connectionGeneration}-${nextReqGen}`;
+
+      return [
+        {
+          ...state,
+          phase: "Requesting",
+          requestGeneration: nextReqGen,
+          pendingReqId: reqId,
+          activeRound: null,
+          activePlaybackToken: null,
+          isSlow: false,
+          repriceNotice: null,
+          lastError: null,
+        },
+        [
+          {
+            type: "SEND_MESSAGE",
+            message: {
+              reqId,
+              type: "place_round",
+              bet: state.bet,
+              pick: state.selectedPick,
+              quoteId: state.quote.quoteId,
+            },
+          },
+          { type: "START_TIMER", id: "slow_hint", delayMs: SLOW_HINT_MS },
+          {
+            type: "START_TIMER",
+            id: "mutation_deadline",
+            delayMs: MUTATION_DEADLINE_MS,
+          },
+        ],
+      ];
+    }
+
+    case "ROUND_RECEIVED": {
+      if (
+        state.phase !== "Requesting" ||
+        event.connectionGeneration !== state.connectionGeneration ||
+        event.requestGeneration !== state.requestGeneration
+      ) {
+        return [state, []];
+      }
+
+      const repriceNotice =
+        state.quote !== null
+          ? detectReprice(state.quote.multiplier, event.round.multiplier)
+          : null;
+      const playbackToken = makePlaybackToken(
+        state.connectionGeneration,
+        event.requestGeneration,
+        event.round.id,
+      );
+
+      return [
+        {
+          ...state,
+          phase: "Presenting",
+          pendingReqId: null,
+          activeRound: event.round,
+          activePlaybackToken: playbackToken,
+          isSlow: false,
+          repriceNotice,
+        },
+        [
+          { type: "CANCEL_TIMER", id: "slow_hint" },
+          { type: "CANCEL_TIMER", id: "mutation_deadline" },
+          {
+            type: "START_PRESENTATION",
+            round: event.round,
+            playbackToken,
+            turbo: state.turbo,
+          },
+        ],
+      ];
+    }
+
+    case "SKIP_PRESENTATION": {
+      if (
+        state.phase !== "Presenting" ||
+        state.activeRound === null ||
+        state.activePlaybackToken === null
+      ) {
+        return [state, []];
+      }
+      return [
+        state,
+        [
+          {
+            type: "SKIP_PLAYBACK",
+            roundId: state.activeRound.id,
+            playbackToken: state.activePlaybackToken,
+          },
+        ],
+      ];
+    }
+
+    case "PRESENTATION_COMPLETE": {
+      if (
+        state.phase !== "Presenting" ||
+        state.activeRound === null ||
+        state.activeRound.id !== event.roundId ||
+        state.activePlaybackToken !== event.playbackToken
+      ) {
+        return [state, []];
+      }
+
+      const nextReqGen = state.requestGeneration + 1;
+      const reqId = `ack-${state.connectionGeneration}-${nextReqGen}`;
+
+      return [
+        {
+          ...state,
+          phase: "Acknowledging",
+          requestGeneration: nextReqGen,
+          pendingReqId: reqId,
+          activePlaybackToken: null,
+          isSlow: false,
+        },
+        [
+          {
+            type: "SEND_MESSAGE",
+            message: {
+              reqId,
+              type: "ack_round",
+              roundId: event.roundId,
+            },
+          },
+          { type: "START_TIMER", id: "slow_hint", delayMs: SLOW_HINT_MS },
+          {
+            type: "START_TIMER",
+            id: "mutation_deadline",
+            delayMs: MUTATION_DEADLINE_MS,
+          },
+        ],
+      ];
+    }
+
+    case "ACKED_RECEIVED": {
+      if (
+        state.phase !== "Acknowledging" ||
+        event.connectionGeneration !== state.connectionGeneration ||
+        event.requestGeneration !== state.requestGeneration ||
+        state.activeRound === null ||
+        state.activeRound.id !== event.roundId
+      ) {
+        return [state, []];
+      }
+
+      const nextState: RoundState = {
+        ...state,
+        phase: "Settled",
+        balance: event.balance,
+        pendingReqId: null,
+        isSlow: false,
+        activeRound: {
+          ...state.activeRound,
+          state: "acked",
+        },
+      };
+
+      return [
+        nextState,
+        [
+          { type: "CANCEL_TIMER", id: "slow_hint" },
+          { type: "CANCEL_TIMER", id: "mutation_deadline" },
+          makeQuoteEffect(nextState),
+        ],
+      ];
+    }
+
+    case "BALANCE_CHANGED": {
+      if (event.connectionGeneration !== state.connectionGeneration) {
+        return [state, []];
+      }
+      return [
+        {
+          ...state,
+          balance: event.balance,
+        },
+        [],
+      ];
+    }
+
+    case "QUOTE_CHANGED": {
+      if (event.connectionGeneration !== state.connectionGeneration) {
+        return [state, []];
+      }
+      if (state.quote !== null && state.quote.quoteId === event.quoteId) {
+        return [
+          {
+            ...state,
+            quote: {
+              ...state.quote,
+              multiplier: event.multiplier,
+            },
+          },
+          [],
+        ];
+      }
+      if (event.bet === state.bet) {
+        return [state, [makeQuoteEffect(state)]];
+      }
+      return [state, []];
+    }
+
+    case "ERROR_RECEIVED": {
+      if (event.connectionGeneration !== state.connectionGeneration) {
+        return [state, []];
+      }
+      const inMutation =
+        state.phase === "Requesting" || state.phase === "Acknowledging";
+      if (inMutation && event.requestGeneration !== state.requestGeneration) {
+        return [state, []];
+      }
+
+      const nextPhase =
+        state.phase === "Requesting"
+          ? state.activeRound?.state === "acked"
+            ? "Settled"
+            : "Idle"
+          : state.phase;
+
+      const effects: Effect[] = inMutation
+        ? [
+            { type: "CANCEL_TIMER", id: "slow_hint" },
+            { type: "CANCEL_TIMER", id: "mutation_deadline" },
+          ]
+        : [];
+
+      return [
+        {
+          ...state,
+          phase: nextPhase,
+          pendingReqId: null,
+          isSlow: false,
+          lastError: {
+            code: event.code,
+            message: event.message,
+          },
+        },
+        effects,
+      ];
+    }
+
+    case "REQUEST_SLOW": {
+      if (
+        (state.phase !== "Requesting" && state.phase !== "Acknowledging") ||
+        event.requestGeneration !== state.requestGeneration
+      ) {
+        return [state, []];
+      }
+      return [
+        {
+          ...state,
+          isSlow: true,
+        },
+        [],
+      ];
+    }
+
+    case "REQUEST_TIMEOUT": {
+      if (
+        (state.phase !== "Requesting" && state.phase !== "Acknowledging") ||
+        event.requestGeneration !== state.requestGeneration
+      ) {
+        return [state, []];
+      }
+      return [
+        {
+          ...state,
+          phase: state.phase === "Requesting" ? "Idle" : state.phase,
+          pendingReqId: null,
+          isSlow: false,
+          lastError: {
+            code: "INTERNAL",
+            message: "Request timed out",
+          },
+        },
+        [
+          { type: "CANCEL_TIMER", id: "slow_hint" },
+          { type: "CANCEL_TIMER", id: "mutation_deadline" },
+        ],
+      ];
+    }
+
+    case "SOCKET_DISCONNECTED": {
+      if (event.connectionGeneration !== state.connectionGeneration) {
+        return [state, []];
+      }
+      const nextReqGen = state.requestGeneration + 1;
+      const baseEffects: Effect[] = [
+        { type: "CANCEL_TIMER", id: "slow_hint" },
+        { type: "CANCEL_TIMER", id: "mutation_deadline" },
+        { type: "CANCEL_TIMER", id: "quote_debounce" },
+      ];
+
+      if (event.code === 4009 || state.sessionReplaced) {
+        return [
+          {
+            ...state,
+            phase: "Recovering",
+            requestGeneration: nextReqGen,
+            pendingReqId: null,
+            isSlow: false,
+            sessionReplaced: true,
+          },
+          baseEffects,
+        ];
+      }
+
+      const nextConnGen = state.connectionGeneration + 1;
+      return [
+        {
+          ...state,
+          phase: "Recovering",
+          connectionGeneration: nextConnGen,
+          requestGeneration: nextReqGen,
+          pendingReqId: null,
+          isSlow: false,
+        },
+        [
+          ...baseEffects,
+          {
+            type: "RESUME",
+            sessionId: state.sessionId,
+            connectionGeneration: nextConnGen,
+          },
+        ],
+      ];
+    }
+
+    case "SESSION_REPLACED": {
+      if (event.connectionGeneration !== state.connectionGeneration) {
+        return [state, []];
+      }
+      return [
+        {
+          ...state,
+          sessionReplaced: true,
+          pendingReqId: null,
+          isSlow: false,
+        },
+        [
+          { type: "CANCEL_TIMER", id: "slow_hint" },
+          { type: "CANCEL_TIMER", id: "mutation_deadline" },
+          { type: "CANCEL_TIMER", id: "quote_debounce" },
+        ],
+      ];
+    }
+
+    case "TAKEOVER_REQUESTED": {
+      const nextConnGen = state.connectionGeneration + 1;
+      const nextReqGen = state.requestGeneration + 1;
+      return [
+        {
+          ...state,
+          phase: "Recovering",
+          connectionGeneration: nextConnGen,
+          requestGeneration: nextReqGen,
+          pendingReqId: null,
+          isSlow: false,
+          sessionReplaced: false,
+          lastError: null,
+        },
+        [
+          {
+            type: "TAKEOVER",
+            sessionId: state.sessionId,
+            connectionGeneration: nextConnGen,
+          },
+        ],
+      ];
+    }
+  }
+};
