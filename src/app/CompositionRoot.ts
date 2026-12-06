@@ -1,6 +1,5 @@
-import { Application } from "pixi.js";
-
 import type {
+  AudioPort,
   ClientMessage,
   Effect,
   PresentationHandle,
@@ -10,14 +9,17 @@ import type {
   ServerMessage,
 } from "../contracts/index.ts";
 import { createInitialRoundState, createRoundStore } from "../domain/index.ts";
+import { PixiSoundAdapter } from "../engine/audio/index.ts";
 import {
   BrowserClockPort,
   BrowserWebSocketPort,
   SessionStorageAdapter,
 } from "../engine/net/index.ts";
+import { PixiStage } from "../engine/pixi/index.ts";
 import {
   HtmlCoinflipControls,
-  TextPresenter,
+  HtmlLoadingBar,
+  PixiCoinPresenter,
 } from "../features/coinflip/index.ts";
 
 const RECONNECT_DELAY_MS = 1000;
@@ -26,6 +28,8 @@ const RECONNECT_DELAY_MS = 1000;
 export interface CompositionRootOptions {
   readonly stageElement: HTMLElement;
   readonly coinStageElement: HTMLElement;
+  readonly loadingBarElement?: HTMLElement | null;
+  readonly audio?: AudioPort;
 }
 
 interface RequestContext {
@@ -46,7 +50,7 @@ const REPLY_TYPES: Record<ClientMessage["type"], ServerMessage["type"]> = {
 
 /** Wires the round store to browser services and owns their lifecycle. */
 export class CompositionRoot {
-  readonly #stageElement: HTMLElement;
+  readonly #coinStageElement: HTMLElement;
   readonly #clock = new BrowserClockPort();
   readonly #socket = new BrowserWebSocketPort();
   readonly #sessions = new SessionStorageAdapter(
@@ -54,7 +58,10 @@ export class CompositionRoot {
     "coinflip",
     this.#socket.userId,
   );
-  readonly #presenter: TextPresenter;
+  readonly #stage: PixiStage;
+  readonly #presenter: PixiCoinPresenter;
+  readonly #audio: AudioPort;
+  readonly #loadingBar: HtmlLoadingBar | null;
   readonly #store = createRoundStore(
     createInitialRoundState({ sessionId: this.#sessions.read() }),
     (effect) => this.#runEffect(effect),
@@ -62,7 +69,6 @@ export class CompositionRoot {
   readonly #timers = new Map<RoundTimerId, number>();
   readonly #requests = new Map<string, RequestContext>();
   #activePresentation: PresentationHandle | null = null;
-  #app: Application | null = null;
   #startPromise: Promise<void> | null = null;
   #controls: HtmlCoinflipControls | null = null;
   #unsubscribe: (() => void) | undefined;
@@ -70,19 +76,39 @@ export class CompositionRoot {
   #destroyed = false;
 
   constructor(options: CompositionRootOptions) {
-    this.#stageElement = options.stageElement;
-    this.#presenter = new TextPresenter(options.coinStageElement, this.#clock);
+    this.#coinStageElement = options.coinStageElement;
+    this.#stage = new PixiStage(options.stageElement);
+    this.#presenter = new PixiCoinPresenter(this.#stage);
+    this.#audio = options.audio ?? new PixiSoundAdapter();
+    this.#loadingBar = options.loadingBarElement
+      ? new HtmlLoadingBar(options.loadingBarElement)
+      : null;
   }
 
   /** Starts the game and mounts its Pixi canvas. */
   start(): Promise<void> {
     if (this.#startPromise) return this.#startPromise;
-    if (this.#destroyed || this.#app) return Promise.resolve();
+    if (this.#destroyed || this.#stage.isReady) return Promise.resolve();
 
-    this.#controls = new HtmlCoinflipControls(this.#store, this.#clock);
+    this.#controls = new HtmlCoinflipControls(
+      this.#store,
+      this.#clock,
+      this.#audio,
+    );
     this.#controls.render(this.#store.getState());
     this.#unsubscribe = this.#store.subscribe((state) => {
       this.#controls?.render(state);
+      if (state.balance !== null) {
+        this.#loadingBar?.markWelcomeReceived();
+      }
+      if (
+        state.balance !== null &&
+        state.quote !== null &&
+        state.quote.bet === state.bet &&
+        state.phase !== "Recovering"
+      ) {
+        this.#loadingBar?.markReady();
+      }
       const quote = state.phase === "Recovering" ? null : state.quote;
       if (quote !== this.#scheduledQuote) {
         this.#scheduledQuote = quote;
@@ -128,21 +154,12 @@ export class CompositionRoot {
   }
 
   async #init(): Promise<void> {
-    const app = new Application();
-    await app.init({
-      background: "#0f172a",
-      resizeTo: this.#stageElement,
-      resolution: Math.min(window.devicePixelRatio || 1, 2),
-      autoDensity: true,
-      antialias: true,
-    });
-
-    if (this.#destroyed) {
-      app.destroy(true, { children: true });
-      return;
+    await this.#stage.init();
+    if (this.#destroyed) return;
+    this.#loadingBar?.markRendererReady();
+    if (this.#stage.isReady) {
+      this.#coinStageElement.textContent = "";
     }
-    this.#app = app;
-    this.#stageElement.appendChild(app.canvas);
   }
 
   #send(message: ClientMessage): void {
@@ -270,6 +287,7 @@ export class CompositionRoot {
         break;
       case "START_PRESENTATION": {
         const { round, playbackToken, turbo } = effect;
+        this.#audio.play("flip");
         const handle = this.#presenter.presentFlip(round, {
           playbackToken,
           turbo,
@@ -278,6 +296,7 @@ export class CompositionRoot {
         void handle.promise.then(() => {
           if (this.#activePresentation !== handle) return;
           this.#activePresentation = null;
+          this.#audio.play(round.payout > 0 ? "win" : "lose");
           this.#store.dispatch({
             type: "PRESENTATION_COMPLETE",
             roundId: round.id,
@@ -310,6 +329,7 @@ export class CompositionRoot {
         this.#connect(effect);
         break;
       case "PLAY_SFX":
+        this.#audio.play(effect.cue);
         break;
     }
   }
@@ -401,11 +421,14 @@ export class CompositionRoot {
     this.#destroyed = true;
     this.#unsubscribe?.();
     this.#controls?.destroy();
+    this.#loadingBar?.destroy();
     this.#socket.destroy();
     for (const id of this.#timers.keys()) this.#cancelTimer(id);
     this.#cancelPresentation();
     this.#presenter.destroy();
-    this.#app?.destroy(true, { children: true });
-    this.#app = null;
+    this.#stage.destroy();
+    if (this.#audio instanceof PixiSoundAdapter) {
+      this.#audio.destroy();
+    }
   }
 }

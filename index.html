@@ -3,133 +3,96 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/png" href="/favicon.png" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="stylesheet" href="/style.css" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <link rel="stylesheet" href="/src/styles/coinflip.css" />
     <title>Coin Flip</title>
-    <style>
-      body {
-        background: #0f172a;
-        color: #f8fafc;
-        font:
-          1rem system-ui,
-          sans-serif;
-      }
-      #app {
-        display: block;
-        width: min(100% - 2rem, 30rem);
-        height: auto;
-        margin: 2rem auto;
-        overflow: visible;
-      }
-      .stage {
-        position: relative;
-        min-height: 8rem;
-      }
-      #pixi-container,
-      #coin-stage {
-        position: absolute;
-        inset: 0;
-      }
-      #coin-stage {
-        display: grid;
-        place-items: center;
-        font-size: 2rem;
-        text-transform: capitalize;
-      }
-      fieldset {
-        border: 0;
-        padding: 0;
-        margin: 1rem 0;
-      }
-      .row {
-        display: flex;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 0.5rem;
-        margin: 0.5rem 0;
-      }
-      button,
-      input,
-      .toggle {
-        min-width: 44px;
-        min-height: 44px;
-        box-sizing: border-box;
-        font: inherit;
-      }
-      button,
-      input[type="number"] {
-        border: 1px solid #64748b;
-        border-radius: 0.5rem;
-        padding: 0.4rem 0.8rem;
-        background: #1e293b;
-        color: inherit;
-      }
-      input[type="number"] {
-        width: 8rem;
-      }
-      button[aria-pressed="true"],
-      #flip:enabled {
-        background: #fcd34d;
-        color: #172033;
-      }
-      button:disabled {
-        opacity: 0.55;
-      }
-      .toggle {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.4rem;
-      }
-      #turbo {
-        accent-color: #fcd34d;
-      }
-      #round-status {
-        min-height: 1.5em;
-        color: #fcd34d;
-      }
-    </style>
   </head>
   <body>
     <main id="app">
-      <h1>Coin Flip</h1>
-      <p>Balance <output id="balance">—</output></p>
-      <div class="stage">
-        <div id="pixi-container" aria-hidden="true"></div>
-        <div id="coin-stage" aria-live="polite">Ready</div>
-      </div>
-      <fieldset>
-        <legend>Pick a side</legend>
-        <div class="row">
-          <button type="button" id="pick-heads" aria-pressed="true">
-            Heads
-          </button>
-          <button type="button" id="pick-tails" aria-pressed="false">
-            Tails
+      <header class="topbar">
+        <h1>Coin Flip</h1>
+        <div class="topbar-meta">
+          <p class="balance-pill">Balance <output id="balance">—</output></p>
+          <button
+            type="button"
+            id="mute"
+            aria-pressed="false"
+            aria-label="Mute sound"
+          >
+            Sound On
           </button>
         </div>
-      </fieldset>
-      <label for="bet">Bet</label>
-      <div class="row">
-        <input
-          type="number"
-          id="bet"
-          step="any"
-          min="0"
-          inputmode="decimal"
-          required
-        />
-        <button type="button" data-bet="1" aria-label="Bet 1">1</button>
-        <button type="button" data-bet="5" aria-label="Bet 5">5</button>
-        <button type="button" data-bet="10" aria-label="Bet 10">10</button>
+      </header>
+
+      <div
+        id="loading-bar"
+        class="loading-bar"
+        role="progressbar"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        aria-valuenow="20"
+      >
+        <div class="loading-track">
+          <div class="loading-fill" data-loading-fill></div>
+        </div>
+        <span class="loading-label" data-loading-label>Loading shell…</span>
       </div>
-      <p id="quote" aria-live="polite">Awaiting quote</p>
-      <div class="row">
-        <button type="button" id="flip" disabled>Flip</button>
-        <label class="toggle"><input type="checkbox" id="turbo" /> Turbo</label>
+
+      <div class="layout">
+        <div class="stage">
+          <div id="pixi-container" aria-hidden="true"></div>
+          <div id="coin-stage" aria-live="polite">Ready</div>
+        </div>
+
+        <section class="controls" aria-label="Betting controls">
+          <fieldset>
+            <legend>Pick a side</legend>
+            <div class="row">
+              <button type="button" id="pick-heads" aria-pressed="true">
+                Heads
+              </button>
+              <button type="button" id="pick-tails" aria-pressed="false">
+                Tails
+              </button>
+            </div>
+          </fieldset>
+
+          <div>
+            <label for="bet">Bet</label>
+            <div class="row">
+              <input
+                type="number"
+                id="bet"
+                step="any"
+                min="0"
+                inputmode="decimal"
+                required
+              />
+              <button type="button" data-bet="1" aria-label="Bet 1">1</button>
+              <button type="button" data-bet="5" aria-label="Bet 5">5</button>
+              <button type="button" data-bet="10" aria-label="Bet 10">
+                10
+              </button>
+            </div>
+          </div>
+
+          <p id="quote" aria-live="polite">Awaiting quote</p>
+
+          <div class="row">
+            <button type="button" id="flip" disabled>Flip</button>
+            <label class="toggle">
+              <input type="checkbox" id="turbo" /> Turbo
+            </label>
+          </div>
+
+          <p class="result-line">Result <output id="result">—</output></p>
+          <p id="round-status" role="status">Connecting…</p>
+          <button type="button" id="takeover" hidden>Use this tab</button>
+        </section>
       </div>
-      <p>Result <output id="result">—</output></p>
-      <p id="round-status" role="status">Connecting…</p>
-      <button type="button" id="takeover" hidden>Use this tab</button>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>

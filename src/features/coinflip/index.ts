@@ -1,4 +1,5 @@
 export { HtmlCoinflipControls } from "./HtmlCoinflipControls.ts";
+export { HtmlLoadingBar } from "./HtmlLoadingBar.ts";
 export {
   computeCoinLandingAngle,
   PixiCoinPresenter,
