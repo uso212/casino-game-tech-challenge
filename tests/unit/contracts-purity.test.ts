@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 const CONTRACTS_DIR = path.resolve(process.cwd(), "src/contracts");
 const FORBIDDEN_PATTERNS = [
-  /from\s+["']pixi\.js["']/,
+  /\bpixi\.js\b/,
   /from\s+["']@pixi\//,
   /from\s+["']gsap["']/,
   /\bdocument\b/,
@@ -15,16 +15,17 @@ const FORBIDDEN_PATTERNS = [
 describe("src/contracts purity", () => {
   it("contains zero Pixi, GSAP, or DOM references", () => {
     const files = fs
-      .readdirSync(CONTRACTS_DIR)
-      .filter((file) => file.endsWith(".ts"));
+      .readdirSync(CONTRACTS_DIR, { recursive: true, withFileTypes: true })
+      .filter((file) => file.isFile() && /\.(?:[cm]?ts|tsx)$/.test(file.name));
     expect(files.length).toBeGreaterThan(0);
 
     for (const file of files) {
-      const content = fs.readFileSync(path.join(CONTRACTS_DIR, file), "utf8");
+      const filePath = path.join(file.parentPath, file.name);
+      const content = fs.readFileSync(filePath, "utf8");
       for (const pattern of FORBIDDEN_PATTERNS) {
         expect(
           pattern.test(content),
-          `${file} matched forbidden pattern ${pattern}`,
+          `${path.relative(CONTRACTS_DIR, filePath)} matched forbidden pattern ${pattern}`,
         ).toBe(false);
       }
     }
