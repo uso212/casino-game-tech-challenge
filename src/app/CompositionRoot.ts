@@ -189,6 +189,12 @@ export class CompositionRoot {
         break;
       case "balance":
       case "balance_changed":
+        if (
+          message.type === "balance" &&
+          context?.requestGeneration !== state.requestGeneration
+        ) {
+          return;
+        }
         event = {
           type: "BALANCE_CHANGED",
           balance: message.balance,

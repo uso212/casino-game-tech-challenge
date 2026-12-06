@@ -184,4 +184,130 @@ describe("CompositionRoot quote debouncing and fencing", () => {
     await startPromise;
     root.destroy();
   });
+
+  it("ignores delayed recovery balance replies after a newer ACKED_RECEIVED settlement", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("WebSocket", FakeWebSocket);
+    vi.stubGlobal("window", {
+      location: { href: "https://game.test/?userId=alice" },
+      sessionStorage: createStorageStub(),
+      devicePixelRatio: 1,
+      setTimeout: globalThis.setTimeout.bind(globalThis),
+      clearTimeout: globalThis.clearTimeout.bind(globalThis),
+    });
+
+    const { CompositionRoot } =
+      await import("../../../src/app/CompositionRoot.ts");
+    const stageElement = { appendChild: vi.fn() } as unknown as HTMLElement;
+    const coinStageElement = {} as HTMLElement;
+    const root = new CompositionRoot({ stageElement, coinStageElement });
+
+    const startPromise = root.start();
+    const ws = FakeWebSocket.instances[0]!;
+    ws.dispatchEvent(new Event("open"));
+
+    const helloMsg = ws.sent.find((m) => m.type === "hello")!;
+    ws.receive({
+      type: "welcome",
+      reqId: helloMsg.reqId,
+      sessionId: "sess-1",
+      gameId: "coinflip",
+      userId: "alice",
+      balance: 100,
+      openRound: null,
+      resumed: false,
+    });
+
+    const q1 = ws.sent.find((m) => m.type === "get_quote")!;
+    ws.receive({
+      type: "quote",
+      reqId: q1.reqId,
+      quoteId: "q-1",
+      bet: 1,
+      multiplier: 1.95,
+      expiresAt: "2026-12-06T00:05:00.000Z",
+    });
+
+    // Trigger ROUND_OPEN recovery so get_open_round -> null issues get_balance
+    capturedStore!.dispatch({
+      type: "FLIP_REQUESTED",
+      nowMs: Date.parse("2026-12-06T00:00:00.000Z"),
+    });
+    const place1 = ws.sent.find((m) => m.type === "place_round")!;
+    ws.receive({
+      type: "error",
+      reqId: place1.reqId,
+      code: "ROUND_OPEN",
+      message: "Round already open",
+    });
+
+    const openRoundReq = ws.sent.find((m) => m.type === "get_open_round")!;
+    ws.receive({
+      type: "open_round",
+      reqId: openRoundReq.reqId,
+      round: null,
+    });
+
+    const balanceReq = ws.sent.find((m) => m.type === "get_balance")!;
+    expect(balanceReq).toBeDefined();
+
+    // Complete a newer round settlement before the recovery get_balance replies
+    const q2 = ws.sent.filter((m) => m.type === "get_quote").at(-1)!;
+    ws.receive({
+      type: "quote",
+      reqId: q2.reqId,
+      quoteId: "q-2",
+      bet: 1,
+      multiplier: 1.95,
+      expiresAt: "2026-12-06T00:05:00.000Z",
+    });
+
+    capturedStore!.dispatch({
+      type: "FLIP_REQUESTED",
+      nowMs: Date.parse("2026-12-06T00:00:00.000Z"),
+    });
+    const place2 = ws.sent.filter((m) => m.type === "place_round").at(-1)!;
+    ws.receive({
+      type: "round",
+      reqId: place2.reqId,
+      round: {
+        id: "round-new",
+        bet: 1,
+        pick: "heads",
+        result: "heads",
+        multiplier: 1.95,
+        payout: 1.95,
+        state: "open",
+        createdAt: "2026-12-06T00:00:00.000Z",
+      },
+    });
+
+    await vi.advanceTimersByTimeAsync(0);
+    const ackReq = ws.sent.find((m) => m.type === "ack_round")!;
+    ws.receive({
+      type: "acked",
+      reqId: ackReq.reqId,
+      roundId: "round-new",
+      balance: 100.95,
+    });
+    expect(capturedStore!.getState().balance).toBe(100.95);
+
+    // Delayed recovery balance reply from earlier requestGeneration must be ignored
+    ws.receive({
+      type: "balance",
+      reqId: balanceReq.reqId,
+      balance: 100,
+    });
+    expect(capturedStore!.getState().balance).toBe(100.95);
+
+    // Unsolicited balance_changed push still applies
+    ws.receive({
+      type: "balance_changed",
+      balance: 105,
+    });
+    expect(capturedStore!.getState().balance).toBe(105);
+
+    await startPromise;
+    root.destroy();
+  });
 });

@@ -365,7 +365,11 @@ export const roundReducer: RoundReducer = (
         state.balance === null ||
         state.sessionReplaced ||
         (state.phase !== "Idle" && state.phase !== "Settled") ||
-        !isValidBet(state.bet)
+        !isValidBet(state.bet) ||
+        (state.quote !== null &&
+          state.quote.betGeneration === state.betGeneration &&
+          state.quote.bet === state.bet &&
+          state.pendingQuoteReqId === null)
       ) {
         return [state, []];
       }
@@ -376,11 +380,19 @@ export const roundReducer: RoundReducer = (
     case "QUOTE_RECEIVED": {
       if (
         event.connectionGeneration !== state.connectionGeneration ||
-        (state.phase !== "Idle" && state.phase !== "Settled") ||
         state.pendingQuoteReqId === null ||
         event.reqId !== state.pendingQuoteReqId
       ) {
         return [state, []];
+      }
+      if (state.phase !== "Idle" && state.phase !== "Settled") {
+        return [
+          {
+            ...state,
+            pendingQuoteReqId: null,
+          },
+          [],
+        ];
       }
       if (event.betGeneration !== state.betGeneration) {
         const drainedState: RoundState = {
@@ -395,7 +407,13 @@ export const roundReducer: RoundReducer = (
           !state.sessionReplaced
         ) {
           const [nextState, quoteEffect] = issueQuote(drainedState);
-          return [nextState, quoteEffect ? [quoteEffect] : []];
+          return [
+            nextState,
+            [
+              { type: "CANCEL_TIMER", id: "quote_debounce" },
+              ...(quoteEffect ? [quoteEffect] : []),
+            ],
+          ];
         }
         return [drainedState, []];
       }

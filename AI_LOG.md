@@ -111,3 +111,13 @@ Append-only log of AI proposals, dispositions (`kept` | `changed` | `rejected`),
 - **Why:** R1d returned `CHANGES_REQUESTED` for 2 major bugs: (1) `SET_BET`/`FLIP_REQUESTED` clearing `pendingQuoteReqId` and `ACKED_RECEIVED` leaving the old `quote` active allowed concurrent `get_quote`s or a second `FLIP_REQUESTED` before post-ack refresh resolved, and (2) `QUOTE_EXPIRED` during `Requesting` followed by a non-`QUOTE_EXPIRED` `ERROR_RECEIVED` (e.g. `INTERNAL`) left `Idle`/`Settled` wedged with `quote === null`.
 - **Verification:** Retained `pendingQuoteReqId` across `SET_BET` and `FLIP_REQUESTED`, drained stale-bet `QUOTE_RECEIVED` replies before issuing queued/latest-bet quotes, cleared `quote` on `ACKED_RECEIVED`, re-issued `get_quote` on `Requesting` error return when `quote === null`, added unit tests in `tests/unit/domain/reducer.test.ts`, and verified with `npm run verify` and `npm run test:e2e`.
 - **Related D-##:** `D-10`
+
+## AI-12 Independent Review R1e Rejection and Quote-Debounce / Balance-Fencing / Expiry-Ingress Fixes
+
+- **Tool:** Independent reviewer R1e
+- **Prompt/context:** Follow-up review of `f772a96` on `feat/m1-vertical-slice`.
+- **Proposed:** Ship `f772a96` without cancelling `quote_debounce` on stale-quote drain, without guarding redundant `QUOTE_DEBOUNCED` when a current quote is already active, without draining matching `pendingQuoteReqId` during active non-idle phases, without fencing solicited `balance` replies by `requestGeneration`, and without rejecting unparseable `expiresAt` on `quote` ingress.
+- **Disposition:** `rejected`
+- **Why:** R1e returned `CHANGES_REQUESTED` for 2 major bugs (extra `quote_debounce` / non-drained `pendingQuoteReqId` wedging post-ack `get_quote`, and unfenced recovery `balance` replies overwriting newer `ACKED_RECEIVED` balances) and 1 minor bug (unparseable `quote.expiresAt` triggering a zero-delay expiry loop).
+- **Verification:** Cancelled `quote_debounce` on stale-bet `QUOTE_RECEIVED` drain, guarded `QUOTE_DEBOUNCED` when an active current-bet quote exists, drained matching `pendingQuoteReqId` in active phases (`reducer.ts`), fenced `balance` replies by `requestGeneration` in `CompositionRoot.ts`, required `Number.isFinite(Date.parse(raw.expiresAt))` in `validators.ts`, added unit tests in `reducer.test.ts`, `composition-root.test.ts`, and `validators.test.ts`, and verified with `npm run verify` and `npm run test:e2e`.
+- **Related D-##:** `D-10`

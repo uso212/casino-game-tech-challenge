@@ -136,7 +136,8 @@ export function parseServerMessage(raw: unknown): ServerMessage | null {
         raw.bet <= 0 ||
         !isFiniteNumber(raw.multiplier) ||
         raw.multiplier <= 0 ||
-        !isNonEmptyString(raw.expiresAt)
+        !isNonEmptyString(raw.expiresAt) ||
+        !Number.isFinite(Date.parse(raw.expiresAt))
       ) {
         return null;
       }

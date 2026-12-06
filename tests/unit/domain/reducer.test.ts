@@ -1069,6 +1069,7 @@ describe("roundReducer", () => {
     expect(afterStaleReply.pendingQuoteReqId).toBe("quote-0-1-2");
     expect(afterStaleReply.quoteRefreshQueued).toBe(false);
     expect(staleReplyEffects).toEqual([
+      { type: "CANCEL_TIMER", id: "quote_debounce" },
       {
         type: "SEND_MESSAGE",
         message: { reqId: "quote-0-1-2", type: "get_quote", bet: 5 },
@@ -1198,6 +1199,130 @@ describe("roundReducer", () => {
         message: { reqId: "quote-0-0-1", type: "get_quote", bet: 5 },
       },
     ]);
+  });
+
+  it("cancels quote_debounce on stale-bet drain, ignores redundant QUOTE_DEBOUNCED, and drains pendingQuoteReqId during active phases", () => {
+    const initial: RoundState = {
+      ...createInitialRoundState({ sessionId: "sess-1", bet: 1 }),
+      phase: "Idle",
+      balance: 100,
+      quoteSequence: 1,
+      pendingQuoteReqId: "quote-0-0-1",
+    };
+
+    // 1. SET_BET bumps betGeneration to 1 and starts quote_debounce
+    const [afterBet] = roundReducer(initial, { type: "SET_BET", bet: 5 });
+    expect(afterBet.betGeneration).toBe(1);
+    expect(afterBet.pendingQuoteReqId).toBe("quote-0-0-1");
+
+    // 2. Stale-bet QUOTE_RECEIVED drains quote-0-0-1, cancels quote_debounce, and issues current-bet quote
+    const [afterStale, staleEffects] = roundReducer(afterBet, {
+      type: "QUOTE_RECEIVED",
+      reqId: "quote-0-0-1",
+      quoteId: "q-stale",
+      bet: 1,
+      multiplier: 1.95,
+      expiresAt: "2026-12-06T00:05:00.000Z",
+      betGeneration: 0,
+      connectionGeneration: 0,
+    });
+    expect(afterStale.pendingQuoteReqId).toBe("quote-0-1-2");
+    expect(staleEffects).toEqual([
+      { type: "CANCEL_TIMER", id: "quote_debounce" },
+      {
+        type: "SEND_MESSAGE",
+        message: { reqId: "quote-0-1-2", type: "get_quote", bet: 5 },
+      },
+    ]);
+
+    // 3. Current-bet QUOTE_RECEIVED installs quote and clears pendingQuoteReqId
+    const [quoted] = roundReducer(afterStale, {
+      type: "QUOTE_RECEIVED",
+      reqId: "quote-0-1-2",
+      quoteId: "q-current",
+      bet: 5,
+      multiplier: 1.95,
+      expiresAt: "2026-12-06T00:05:00.000Z",
+      betGeneration: 1,
+      connectionGeneration: 0,
+    });
+    expect(quoted.quote?.quoteId).toBe("q-current");
+    expect(quoted.pendingQuoteReqId).toBeNull();
+
+    // 4. Redundant QUOTE_DEBOUNCED is ignored while valid quote is active
+    const [afterDebounce, debounceEffects] = roundReducer(quoted, {
+      type: "QUOTE_DEBOUNCED",
+      betGeneration: 1,
+      connectionGeneration: 0,
+    });
+    expect(afterDebounce).toBe(quoted);
+    expect(debounceEffects).toEqual([]);
+
+    // 5. FLIP_REQUESTED -> ROUND_RECEIVED -> PRESENTATION_COMPLETE -> ACKED_RECEIVED -> next get_quote
+    const nowMs = Date.parse("2026-12-06T00:00:00.000Z");
+    const [requesting] = roundReducer(afterDebounce, {
+      type: "FLIP_REQUESTED",
+      nowMs,
+    });
+    expect(requesting.phase).toBe("Requesting");
+
+    const [presenting] = roundReducer(requesting, {
+      type: "ROUND_RECEIVED",
+      reqId: "place-0-1",
+      round: makeRound({ state: "awaiting_ack", bet: 5 }),
+      connectionGeneration: 0,
+      requestGeneration: 1,
+    });
+    expect(presenting.phase).toBe("Presenting");
+
+    const [acknowledging] = roundReducer(presenting, {
+      type: "PRESENTATION_COMPLETE",
+      roundId: "round-1",
+      playbackToken: presenting.activePlaybackToken!,
+    });
+    expect(acknowledging.phase).toBe("Acknowledging");
+
+    const [settled, ackEffects] = roundReducer(acknowledging, {
+      type: "ACKED_RECEIVED",
+      reqId: "ack-0-2",
+      roundId: "round-1",
+      balance: 104.75,
+      connectionGeneration: 0,
+      requestGeneration: 2,
+    });
+    expect(settled.phase).toBe("Settled");
+    expect(settled.pendingQuoteReqId).toBe("quote-0-1-3");
+    expect(ackEffects).toContainEqual({
+      type: "SEND_MESSAGE",
+      message: { reqId: "quote-0-1-3", type: "get_quote", bet: 5 },
+    });
+
+    // Also verify matching pendingQuoteReqId drains without installing quote in active phases
+    for (const phase of [
+      "Requesting",
+      "Presenting",
+      "Acknowledging",
+      "Recovering",
+    ] as const) {
+      const busy: RoundState = {
+        ...quoted,
+        phase,
+        pendingQuoteReqId: "quote-0-1-9",
+      };
+      const [drained, drainEffects] = roundReducer(busy, {
+        type: "QUOTE_RECEIVED",
+        reqId: "quote-0-1-9",
+        quoteId: "q-late",
+        bet: 5,
+        multiplier: 1.9,
+        expiresAt: "2026-12-06T00:05:00.000Z",
+        betGeneration: 1,
+        connectionGeneration: 0,
+      });
+      expect(drained.pendingQuoteReqId).toBeNull();
+      expect(drained.quote?.quoteId).toBe("q-current");
+      expect(drainEffects).toEqual([]);
+    }
   });
 });
 

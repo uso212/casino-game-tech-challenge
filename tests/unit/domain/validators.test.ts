@@ -185,6 +185,16 @@ describe("parseServerMessage", () => {
     expect(
       parseServerMessage({
         reqId: "r1",
+        type: "quote",
+        quoteId: "q1",
+        bet: 5,
+        multiplier: 1.95,
+        expiresAt: "not-a-date",
+      }),
+    ).toBeNull();
+    expect(
+      parseServerMessage({
+        reqId: "r1",
         type: "round",
         round: { ...VALID_ROUND, pick: "side" },
       }),
