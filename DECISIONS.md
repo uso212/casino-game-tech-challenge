@@ -82,3 +82,10 @@ Append-only architectural and engineering decisions for the casino coin-flip cha
 - **Why:** Any-frame liveness avoids false timeouts while active traffic is flowing, `visibilitychange` grace prevents backgrounded mobile tabs from spuriously dropping, full-jitter backoff (500 ms–15 s) avoids thundering-herd reconnects, and terminal close codes (`4001`, `4004`, `4009`) route directly to session reset or manual takeover instead of futile retries.
 - **Evidence:** Commit `58ed68d`; 74 Vitest unit tests, standalone Edge e2e, and live fault-enabled mock forced-disconnect recovery tests with 1 `place_round` per round and 0 console/page errors.
 - **Revisit:** If server heartbeat intervals, close-code semantics, or mobile backgrounding behavior change.
+
+## D-12 M3 PixiJS Coin Presentation, First-Gesture Audio, Loading Bar, and Responsive Layout
+- **Decision:** Replace `TextPresenter` with `PixiStage` + `PixiCoinPresenter` (deterministic angle math + pooled win particles), add `PixiSoundAdapter` with first-gesture WebAudio unlock (no tap-to-start gate), add `HtmlLoadingBar`, and implement responsive portrait/landscape/desktop CSS for `#pixi-container` and controls.
+- **Alternatives:** Gating gameplay behind a tap-to-start overlay, allocating per-round particle sprites, or using a fixed-size canvas.
+- **Why:** First-gesture unlock preserves immediate playability without blocking the first spin; pooled particles avoid GC spikes on win bursts; deterministic angle math keeps Turbo/skip and normal spins visually consistent; responsive CSS adapts `#pixi-container` cleanly across mobile portrait, mobile landscape, and desktop.
+- **Evidence:** Commits `8757af7`, `61803be`; 80 Vitest unit tests, standalone Edge e2e, and 9 real-mock Edge rounds + `#pixi-container` canvas verified across `390x844` portrait (`356x220`), `844x390` landscape (`338x271`), and desktop (`482x360`) with 0 console/page errors.
+- **Revisit:** If M4+ adds multi-game stage switching or Spine/sprite-atlas coin assets.

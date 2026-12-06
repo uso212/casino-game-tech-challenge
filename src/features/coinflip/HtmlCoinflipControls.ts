@@ -1,4 +1,5 @@
 import type {
+  AudioPort,
   ClockPort,
   RoundEvent,
   RoundState,
@@ -33,19 +34,30 @@ export class HtmlCoinflipControls {
   readonly #chips = document.querySelectorAll<HTMLButtonElement>("[data-bet]");
   readonly #flip = requiredElement<HTMLButtonElement>("flip");
   readonly #turbo = requiredElement<HTMLInputElement>("turbo");
+  readonly #mute = document.getElementById("mute") as HTMLButtonElement | null;
   readonly #takeover = requiredElement<HTMLButtonElement>("takeover");
   readonly #balance = requiredElement("balance");
   readonly #quote = requiredElement("quote");
   readonly #result = requiredElement("result");
   readonly #status = requiredElement("round-status");
+  readonly #audio: AudioPort | undefined;
+  #stageReady = true;
 
   constructor(
     store: Store<RoundState> & { dispatch(event: RoundEvent): void },
     clock: ClockPort,
+    audio?: AudioPort,
   ) {
+    this.#audio = audio;
     const dispatch = (event: RoundEvent): void => store.dispatch(event);
+    const unlockAudio = (event?: Event): void => {
+      if (!event || event.isTrusted) {
+        this.#audio?.unlock();
+      }
+    };
     this.#bet.value = String(store.getState().bet);
-    const setBet = (): void => {
+    const setBet = (event?: Event): void => {
+      unlockAudio(event);
       const bet = this.#bet.valueAsNumber;
       if (bet > 0 && this.#bet.validity.valid)
         dispatch({ type: "SET_BET", bet });
@@ -54,53 +66,86 @@ export class HtmlCoinflipControls {
     const options = { signal: this.#listeners.signal };
     this.#heads.addEventListener(
       "click",
-      () => dispatch({ type: "SELECT_PICK", pick: "heads" }),
+      (event) => {
+        unlockAudio(event);
+        this.#audio?.play("click");
+        dispatch({ type: "SELECT_PICK", pick: "heads" });
+      },
       options,
     );
     this.#tails.addEventListener(
       "click",
-      () => dispatch({ type: "SELECT_PICK", pick: "tails" }),
+      (event) => {
+        unlockAudio(event);
+        this.#audio?.play("click");
+        dispatch({ type: "SELECT_PICK", pick: "tails" });
+      },
       options,
     );
     this.#bet.addEventListener("input", setBet, options);
     for (const chip of this.#chips) {
       chip.addEventListener(
         "click",
-        () => {
+        (event) => {
+          unlockAudio(event);
+          this.#audio?.play("click");
           this.#bet.value = chip.dataset.bet ?? "";
-          setBet();
+          setBet(event);
         },
         options,
       );
     }
     this.#flip.addEventListener(
       "click",
-      () => {
+      (event) => {
+        unlockAudio(event);
         dispatch({ type: "FLIP_REQUESTED", nowMs: clock.now() });
       },
       options,
     );
     this.#turbo.addEventListener(
       "change",
-      () => {
+      (event) => {
+        unlockAudio(event);
         dispatch({ type: "SET_TURBO", turbo: this.#turbo.checked });
       },
       options,
     );
+    if (this.#mute) {
+      this.#syncMuteButton();
+      this.#mute.addEventListener(
+        "click",
+        (event) => {
+          unlockAudio(event);
+          if (!this.#audio) return;
+          this.#audio.setMuted(!this.#audio.isMuted());
+          this.#syncMuteButton();
+          if (!this.#audio.isMuted()) {
+            this.#audio.play("click");
+          }
+        },
+        options,
+      );
+    }
     this.#takeover.addEventListener(
       "click",
-      () =>
+      (event) => {
+        unlockAudio(event);
         dispatch(
           isQuoteRetryEligible(store.getState())
             ? { type: "RETRY_QUOTE" }
             : { type: "TAKEOVER_REQUESTED" },
-        ),
+        );
+      },
       options,
     );
   }
 
   /** Updates controls and round feedback from the current state. */
-  render(state: RoundState): void {
+  render(state: RoundState, stageReady?: boolean): void {
+    if (stageReady !== undefined) {
+      this.#stageReady = stageReady;
+    }
     this.#heads.setAttribute(
       "aria-pressed",
       String(state.selectedPick === "heads"),
@@ -134,7 +179,7 @@ export class HtmlCoinflipControls {
     const quote =
       validBet && state.quote?.bet === state.bet ? state.quote : null;
     this.#flip.disabled =
-      betDisabled || state.balance === null || quote === null;
+      !this.#stageReady || betDisabled || state.balance === null || quote === null;
 
     this.#balance.textContent =
       state.balance === null ? "—" : amount.format(state.balance);
@@ -168,5 +213,16 @@ export class HtmlCoinflipControls {
   /** Removes input listeners. */
   destroy(): void {
     this.#listeners.abort();
+  }
+
+  #syncMuteButton(): void {
+    if (!this.#mute) return;
+    const muted = this.#audio?.isMuted() ?? false;
+    this.#mute.setAttribute("aria-pressed", String(muted));
+    this.#mute.setAttribute(
+      "aria-label",
+      muted ? "Unmute sound" : "Mute sound",
+    );
+    this.#mute.textContent = muted ? "Sound Off" : "Sound On";
   }
 }

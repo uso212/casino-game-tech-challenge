@@ -23,10 +23,25 @@ vi.mock("../../../src/features/coinflip/index.ts", () => ({
     }
     destroy(): void {}
   },
+  PixiCoinPresenter: class MockPresenter {
+    presentFlip() {
+      return { promise: Promise.resolve(), cancel: vi.fn() };
+    }
+    syncStage(): void {}
+    skip(): void {}
+    destroy(): void {}
+  },
+  HtmlLoadingBar: class MockLoadingBar {
+    markRendererReady(): void {}
+    markWelcomeReceived(): void {}
+    markReady(): void {}
+    destroy(): void {}
+  },
   TextPresenter: class MockPresenter {
     presentFlip() {
       return { promise: Promise.resolve(), cancel: vi.fn() };
     }
+    syncStage(): void {}
     skip(): void {}
     destroy(): void {}
   },

@@ -6,6 +6,12 @@ if (!stageElement || !coinStageElement) {
   throw new Error("Missing coin flip stage elements");
 }
 
-const root = new CompositionRoot({ stageElement, coinStageElement });
+const loadingBarElement = document.getElementById("loading-bar");
+
+const root = new CompositionRoot({
+  stageElement,
+  coinStageElement,
+  loadingBarElement,
+});
 if (import.meta.hot) import.meta.hot.dispose(() => root.destroy());
 await root.start();

@@ -188,4 +188,54 @@ describe("HtmlCoinflipControls", () => {
 
     controls.destroy();
   });
+
+  it("keeps Flip disabled until stageReady is true even when balance and quote are present", () => {
+    const elements: Record<string, StubElement> = {
+      "pick-heads": makeStubElement(),
+      "pick-tails": makeStubElement(),
+      bet: makeStubElement("5"),
+      flip: makeStubElement(),
+      turbo: makeStubElement(),
+      takeover: makeStubElement(),
+      balance: makeStubElement(),
+      quote: makeStubElement(),
+      result: makeStubElement(),
+      "round-status": makeStubElement(),
+    };
+
+    globalThis.document = {
+      getElementById: (id: string) => elements[id] ?? null,
+      querySelectorAll: () => [],
+    } as unknown as Document;
+
+    const readyState: RoundState = {
+      ...createInitialRoundState({ bet: 5 }),
+      phase: "Idle",
+      balance: 100,
+      quote: {
+        quoteId: "q-1",
+        bet: 5,
+        multiplier: 1.95,
+        expiresAt: "2026-12-06T00:05:00.000Z",
+        betGeneration: 0,
+      },
+    };
+
+    const controls = new HtmlCoinflipControls(
+      {
+        getState: () => readyState,
+        subscribe: () => () => undefined,
+        dispatch: () => undefined,
+      },
+      { now: () => 0, setTimeout: vi.fn(), clearTimeout: vi.fn() } as never,
+    );
+
+    controls.render(readyState, false);
+    expect(elements.flip.disabled).toBe(true);
+
+    controls.render(readyState, true);
+    expect(elements.flip.disabled).toBe(false);
+
+    controls.destroy();
+  });
 });
