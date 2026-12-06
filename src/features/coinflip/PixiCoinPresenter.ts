@@ -37,6 +37,7 @@ const FALLBACK_STEP_S = FALLBACK_STEP_MS / 1000;
 
 const COIN_RADIUS = 64;
 const ARC_HEIGHT = 96;
+const ARC_TOP_MARGIN = 8;
 const PARTICLE_POOL_SIZE = 24;
 const PARTICLE_GRAVITY = 420;
 
@@ -108,6 +109,7 @@ export class PixiCoinPresenter implements PresenterPort {
   #destroyed = false;
 
   #tickerAttached = false;
+  #resizeAttached = false;
   #fallbackTimer: ReturnType<typeof setTimeout> | null = null;
 
   #root: Container | null = null;
@@ -213,6 +215,26 @@ export class PixiCoinPresenter implements PresenterPort {
     this.#completeActive(active);
   }
 
+  /** Mounts the coin scene once the stage is ready and restores authoritative pose. */
+  syncStage(settledFace: CoinPick | null = null): void {
+    if (this.#destroyed || !this.#stage.isReady) return;
+    this.#ensureScene();
+    if (this.#active && !this.#active.settled) {
+      if (!this.#tickerAttached) {
+        this.#startDriver();
+      }
+      return;
+    }
+    if (settledFace !== null) {
+      this.#currentAngle = computeCoinLandingAngle(
+        this.#currentAngle,
+        settledFace,
+        0,
+      );
+      this.#applyCoinPose(0, 1, 1);
+    }
+  }
+
   /** Cancels any active presentation and releases all PixiJS display objects. */
   destroy(): void {
     if (this.#destroyed) return;
@@ -220,6 +242,14 @@ export class PixiCoinPresenter implements PresenterPort {
 
     this.#cancelActive();
     this.#stopDriver();
+
+    if (this.#resizeAttached) {
+      const app = this.#stage.app;
+      if (app && typeof app.renderer?.off === "function") {
+        app.renderer.off("resize", this.#onResize);
+      }
+      this.#resizeAttached = false;
+    }
 
     if (this.#root) {
       this.#root.removeFromParent();
@@ -279,7 +309,7 @@ export class PixiCoinPresenter implements PresenterPort {
           const eased = 1 - (1 - progress) ** 3;
           this.#currentAngle =
             ctx.startAngle + (ctx.landingAngle - ctx.startAngle) * eased;
-          const yOffset = -Math.sin(progress * Math.PI) * ARC_HEIGHT;
+          const yOffset = -Math.sin(progress * Math.PI) * this.#getArcHeight();
           this.#applyCoinPose(yOffset, 1, 1);
           if (progress >= 1) {
             this.#currentAngle = ctx.landingAngle;
@@ -387,6 +417,10 @@ export class PixiCoinPresenter implements PresenterPort {
 
   readonly #onTick = (ticker: Ticker): void => {
     this.#step(ticker.deltaMS / 1000);
+  };
+
+  readonly #onResize = (): void => {
+    this.#layoutScene();
   };
 
   #startDriver(): void {
@@ -501,6 +535,11 @@ export class PixiCoinPresenter implements PresenterPort {
 
     this.#layoutScene();
     this.#applyCoinPose(0, 1, 1);
+
+    if (!this.#resizeAttached && typeof app.renderer?.on === "function") {
+      app.renderer.on("resize", this.#onResize);
+      this.#resizeAttached = true;
+    }
   }
 
   #buildFace(
@@ -532,6 +571,22 @@ export class PixiCoinPresenter implements PresenterPort {
     return face;
   }
 
+  #computeScale(width: number, height: number): number {
+    return Math.min(1.25, Math.max(0.55, Math.min(width, height) / 260));
+  }
+
+  #getArcHeight(): number {
+    const app = this.#stage.app;
+    if (!app?.screen) return ARC_HEIGHT;
+    const width = app.screen.width || 320;
+    const height = app.screen.height || 240;
+    const scale = this.#computeScale(width, height);
+    const centerY = height * 0.56;
+    const scaledRadius = COIN_RADIUS * scale;
+    const maxScreenArc = Math.max(0, centerY - scaledRadius - ARC_TOP_MARGIN);
+    return Math.min(ARC_HEIGHT, maxScreenArc / scale);
+  }
+
   #layoutScene(): void {
     if (!this.#root) return;
     const app = this.#stage.app;
@@ -539,7 +594,7 @@ export class PixiCoinPresenter implements PresenterPort {
 
     const width = app.screen.width || 320;
     const height = app.screen.height || 240;
-    const scale = Math.min(1.25, Math.max(0.55, Math.min(width, height) / 260));
+    const scale = this.#computeScale(width, height);
 
     this.#root.position.set(width / 2, height * 0.56);
     this.#root.scale.set(scale);
@@ -559,7 +614,9 @@ export class PixiCoinPresenter implements PresenterPort {
     this.#coinContainer.scale.set(scaleX, scaleY * flipScaleY);
 
     if (this.#shadow) {
-      const altitudeRatio = Math.min(1, Math.max(0, -yOffset / ARC_HEIGHT));
+      const arcHeight = this.#getArcHeight();
+      const altitudeRatio =
+        arcHeight > 0 ? Math.min(1, Math.max(0, -yOffset / arcHeight)) : 0;
       this.#shadow.scale.set(1 - 0.35 * altitudeRatio);
       this.#shadow.alpha = 0.35 * (1 - 0.5 * altitudeRatio);
     }

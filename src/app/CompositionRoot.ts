@@ -5,6 +5,7 @@ import type {
   PresentationHandle,
   QuoteSnapshot,
   RoundEvent,
+  RoundState,
   RoundTimerId,
   ServerMessage,
 } from "../contracts/index.ts";
@@ -95,20 +96,10 @@ export class CompositionRoot {
       this.#clock,
       this.#audio,
     );
-    this.#controls.render(this.#store.getState());
+    this.#controls.render(this.#store.getState(), this.#stage.isReady);
     this.#unsubscribe = this.#store.subscribe((state) => {
-      this.#controls?.render(state);
-      if (state.balance !== null) {
-        this.#loadingBar?.markWelcomeReceived();
-      }
-      if (
-        state.balance !== null &&
-        state.quote !== null &&
-        state.quote.bet === state.bet &&
-        state.phase !== "Recovering"
-      ) {
-        this.#loadingBar?.markReady();
-      }
+      this.#controls?.render(state, this.#stage.isReady);
+      this.#syncLoadingBar(state);
       const quote = state.phase === "Recovering" ? null : state.quote;
       if (quote !== this.#scheduledQuote) {
         this.#scheduledQuote = quote;
@@ -159,6 +150,30 @@ export class CompositionRoot {
     this.#loadingBar?.markRendererReady();
     if (this.#stage.isReady) {
       this.#coinStageElement.textContent = "";
+      const state = this.#store.getState();
+      const poseFace =
+        state.activeRound &&
+        (state.phase === "Presenting" || state.phase === "Settled")
+          ? state.activeRound.result
+          : null;
+      this.#presenter.syncStage(poseFace);
+      this.#controls?.render(state, true);
+      this.#syncLoadingBar(state);
+    }
+  }
+
+  #syncLoadingBar(state: RoundState): void {
+    if (state.balance !== null) {
+      this.#loadingBar?.markWelcomeReceived();
+    }
+    if (
+      this.#stage.isReady &&
+      state.balance !== null &&
+      state.quote !== null &&
+      state.quote.bet === state.bet &&
+      state.phase !== "Recovering"
+    ) {
+      this.#loadingBar?.markReady();
     }
   }
 

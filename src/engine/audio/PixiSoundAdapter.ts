@@ -37,6 +37,18 @@ function writePersistedMute(muted: boolean): void {
   }
 }
 
+function getAudioContextConstructor(): (typeof AudioContext) | null {
+  const globalWithWebkit = globalThis as {
+    AudioContext?: typeof AudioContext;
+    webkitAudioContext?: typeof AudioContext;
+  };
+  return (
+    globalWithWebkit.AudioContext ??
+    globalWithWebkit.webkitAudioContext ??
+    null
+  );
+}
+
 function synthesizeCueBuffer(
   audioContext: AudioContext,
   spec: CueSpec,
@@ -69,6 +81,7 @@ function synthesizeCueBuffer(
 export class PixiSoundAdapter implements AudioPort {
   readonly #listeners = new AbortController();
   #sound: SoundLibrary | null = null;
+  #fallbackContext: AudioContext | null = null;
   #loadPromise: Promise<SoundLibrary | null> | null = null;
   #muted: boolean;
   #unlocked = false;
@@ -107,6 +120,7 @@ export class PixiSoundAdapter implements AudioPort {
     this.#unlocked = true;
 
     if (!this.#sound) {
+      this.#unlockSynchronously();
       void this.#loadSound().then((soundLib) => {
         if (soundLib && !this.#destroyed) {
           this.#unlockWithSound(soundLib);
@@ -154,6 +168,17 @@ export class PixiSoundAdapter implements AudioPort {
     if (this.#destroyed) return;
     this.#destroyed = true;
     this.#listeners.abort();
+    if (this.#fallbackContext) {
+      const ctx = this.#fallbackContext;
+      this.#fallbackContext = null;
+      try {
+        if (typeof ctx.close === "function") {
+          void ctx.close().catch(() => undefined);
+        }
+      } catch {
+        // Ignore cleanup errors when fallback context is already closed.
+      }
+    }
     if (!this.#cuesRegistered || !this.#sound) return;
     try {
       for (const cue of Object.keys(CUE_SPECS)) {
@@ -181,6 +206,27 @@ export class PixiSoundAdapter implements AudioPort {
       })
       .catch(() => null);
     return this.#loadPromise;
+  }
+
+  #unlockSynchronously(): void {
+    if (!this.#fallbackContext) {
+      const AudioCtx = getAudioContextConstructor();
+      if (AudioCtx) {
+        try {
+          this.#fallbackContext = new AudioCtx();
+        } catch {
+          this.#fallbackContext = null;
+        }
+      }
+    }
+    if (!this.#fallbackContext) return;
+    try {
+      if (this.#fallbackContext.state === "suspended") {
+        void this.#fallbackContext.resume().catch(() => undefined);
+      }
+    } catch {
+      // Silent fallback if AudioContext cannot be resumed.
+    }
   }
 
   #unlockWithSound(soundLib: SoundLibrary): void {

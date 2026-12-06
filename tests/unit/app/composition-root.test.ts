@@ -27,6 +27,7 @@ vi.mock("../../../src/features/coinflip/index.ts", () => ({
     presentFlip() {
       return { promise: Promise.resolve(), cancel: vi.fn() };
     }
+    syncStage(): void {}
     skip(): void {}
     destroy(): void {}
   },
@@ -40,6 +41,7 @@ vi.mock("../../../src/features/coinflip/index.ts", () => ({
     presentFlip() {
       return { promise: Promise.resolve(), cancel: vi.fn() };
     }
+    syncStage(): void {}
     skip(): void {}
     destroy(): void {}
   },

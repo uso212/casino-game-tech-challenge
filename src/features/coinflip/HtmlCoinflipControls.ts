@@ -41,6 +41,7 @@ export class HtmlCoinflipControls {
   readonly #result = requiredElement("result");
   readonly #status = requiredElement("round-status");
   readonly #audio: AudioPort | undefined;
+  #stageReady = true;
 
   constructor(
     store: Store<RoundState> & { dispatch(event: RoundEvent): void },
@@ -141,7 +142,10 @@ export class HtmlCoinflipControls {
   }
 
   /** Updates controls and round feedback from the current state. */
-  render(state: RoundState): void {
+  render(state: RoundState, stageReady?: boolean): void {
+    if (stageReady !== undefined) {
+      this.#stageReady = stageReady;
+    }
     this.#heads.setAttribute(
       "aria-pressed",
       String(state.selectedPick === "heads"),
@@ -175,7 +179,7 @@ export class HtmlCoinflipControls {
     const quote =
       validBet && state.quote?.bet === state.bet ? state.quote : null;
     this.#flip.disabled =
-      betDisabled || state.balance === null || quote === null;
+      !this.#stageReady || betDisabled || state.balance === null || quote === null;
 
     this.#balance.textContent =
       state.balance === null ? "—" : amount.format(state.balance);

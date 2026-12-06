@@ -94,6 +94,27 @@ class MockApplication {
   stage = new MockContainer();
   ticker = new MockTicker();
   screen = { width: 390, height: 420 };
+  renderer = (() => {
+    const listeners = new Map<string, Set<() => void>>();
+    return {
+      on(event: string, fn: () => void) {
+        let set = listeners.get(event);
+        if (!set) {
+          set = new Set();
+          listeners.set(event, set);
+        }
+        set.add(fn);
+      },
+      off(event: string, fn: () => void) {
+        listeners.get(event)?.delete(fn);
+      },
+      emit(event: string) {
+        for (const fn of listeners.get(event) ?? []) {
+          fn();
+        }
+      },
+    };
+  })();
   resizeTo: HTMLElement | null = null;
   initCalls: Array<Record<string, unknown>> = [];
   destroyCalls: Array<unknown[]> = [];
@@ -480,6 +501,71 @@ describe("PixiCoinPresenter", () => {
 
     expect(presenter.currentAngle).toBeGreaterThan(interruptedAngle);
     expect(normalizeAngle(presenter.currentAngle)).toBeCloseTo(0, 10);
+
+    presenter.destroy();
+    stage.destroy();
+  });
+
+  it("keeps mid-spin Y bounds inside [0, stageHeight] for 356x220 portrait", async () => {
+    const stageEl = makeStageElement(356, 220);
+    const stage = new PixiStage(stageEl);
+    await stage.init();
+    const app = getLastMockApp()!;
+    app.screen = { width: 356, height: 220 };
+
+    const presenter = new PixiCoinPresenter(stage);
+    const handle = presenter.presentFlip(
+      makeRound({ id: "r-portrait", result: "tails", payout: 0 }),
+      { turbo: false, playbackToken: "tok-portrait" },
+    );
+
+    const root = app.stage.children[0]!;
+    const coinContainer = root.children[2]!;
+    const coinRadius = 64;
+
+    // Advance past anticipation (100ms) and into 50% spin (~325ms into 650ms spin).
+    app.ticker.tick(100);
+    for (let i = 0; i < 13; i += 1) {
+      app.ticker.tick(25);
+      const scale = root.scale.y;
+      const centerY = root.position.y + coinContainer.y * scale;
+      const topY = centerY - coinRadius * scale;
+      const bottomY = centerY + coinRadius * scale;
+      expect(topY).toBeGreaterThanOrEqual(0);
+      expect(bottomY).toBeLessThanOrEqual(220);
+    }
+
+    for (let i = 0; i < 30; i += 1) {
+      app.ticker.tick(50);
+    }
+    await handle.promise;
+
+    presenter.destroy();
+    stage.destroy();
+  });
+
+  it("relayouts mounted scene on stage resize while idle and restores pose via syncStage", async () => {
+    const stageEl = makeStageElement(356, 220);
+    const stage = new PixiStage(stageEl);
+    await stage.init();
+    const app = getLastMockApp()!;
+    app.screen = { width: 356, height: 220 };
+
+    const presenter = new PixiCoinPresenter(stage);
+    presenter.syncStage("tails");
+
+    const root = app.stage.children[0]!;
+    expect(root.position.x).toBeCloseTo(178, 6);
+    expect(root.position.y).toBeCloseTo(220 * 0.56, 6);
+    expect(normalizeAngle(presenter.currentAngle)).toBeCloseTo(Math.PI, 10);
+
+    // Resize stage while idle -> coin re-centers and re-scales immediately.
+    app.screen = { width: 800, height: 500 };
+    app.renderer.emit("resize");
+
+    expect(root.position.x).toBeCloseTo(400, 6);
+    expect(root.position.y).toBeCloseTo(500 * 0.56, 6);
+    expect(root.scale.x).toBeCloseTo(1.25, 6);
 
     presenter.destroy();
     stage.destroy();

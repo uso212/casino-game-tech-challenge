@@ -174,4 +174,25 @@ describe("PixiSoundAdapter", () => {
     }).not.toThrow();
     expect(mockSound.play).not.toHaveBeenCalled();
   });
+
+  it("synchronously creates and resumes AudioContext in unlock() before @pixi/sound loads", async () => {
+    const resume = vi.fn().mockResolvedValue(undefined);
+    const close = vi.fn().mockResolvedValue(undefined);
+    const AudioContextStub = vi.fn(function (this: Record<string, unknown>) {
+      this.state = "suspended";
+      this.resume = resume;
+      this.close = close;
+    });
+    vi.stubGlobal("AudioContext", AudioContextStub);
+
+    const adapter = new PixiSoundAdapter();
+    adapter.unlock();
+
+    expect(AudioContextStub).toHaveBeenCalledTimes(1);
+    expect(resume).toHaveBeenCalledTimes(1);
+
+    await vi.dynamicImportSettled();
+    adapter.destroy();
+    expect(close).toHaveBeenCalledTimes(1);
+  });
 });
