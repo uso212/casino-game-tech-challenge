@@ -1,12 +1,12 @@
-﻿# Repository Guidelines
+# Repository Guidelines
 
 ## Project Structure & Module Organization
 
-The playable PixiJS application is in `casino-game-tech-challenge/`. Its TypeScript entry point is `src/main.ts`; scene, platform setup, cube behavior, and asset references are split across `src/scene.ts`, `src/platform.ts`, `src/cube.ts`, and `src/assets.ts`. Static files live in `public/`. Unit tests are in `tests/unit/` (with room for colocated `src/**/*.test.ts`); browser smoke tests are in `tests/e2e/`. Vite output goes to `dist/` and is generated. The root `graphify-out/` contains the architecture graph and report for reviewers; keep it in the repository.
+The playable PixiJS application is at the repository root. Its TypeScript entry point is `src/main.ts`; scene, platform setup, cube behavior, and asset references are split across `src/scene.ts`, `src/platform.ts`, `src/cube.ts`, and `src/assets.ts`. Static files live in `public/`. Unit tests are in `tests/unit/` (with room for colocated `src/**/*.test.ts`); browser smoke tests are in `tests/e2e/`. Vite output goes to `dist/` and is generated. `graphify-out/` contains the architecture graph and report for reviewers; keep it in the repository.
 
 ## Build, Test, and Development Commands
 
-Run application commands from `casino-game-tech-challenge/`:
+Run application commands from the repository root:
 
 - `npm install` installs app dependencies.
 - `npm run dev` starts the Vite development server.
@@ -29,4 +29,4 @@ History has initial/setup commits but no consistent message format. Write short,
 
 ## Security & Generated Files
 
-Do not commit credentials or local `.env` files. Install dependencies in the app directory as needed; do not commit `node_modules/` or generated `dist/` output. Update `graphify-out/` when the architecture graph should reflect code changes.
+Do not commit credentials or local `.env` files. Do not commit `node_modules/` or generated `dist/` output. Update `graphify-out/` when the architecture graph should reflect code changes.
