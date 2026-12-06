@@ -75,3 +75,10 @@ Append-only architectural and engineering decisions for the casino coin-flip cha
 - **Why:** Isolating domain/engine/composition boundaries early keeps state transitions deterministic and unit-testable, while `TextPresenter` lets us verify real browser WebSocket settlement end-to-end without waiting on M3 PixiJS art/animation.
 - **Evidence:** Commits `64e9681`, `2e8b324`, `b27c7cd`; 28 Vitest unit tests, 4 Edge e2e cases, and 2 live mock rounds with 1 placement and 0 console/page errors.
 - **Revisit:** M3 when `TextPresenter` is replaced by the PixiJS coin presenter.
+
+## D-12 M3 PixiJS Coin Presentation, First-Gesture Audio, Loading Bar, and Responsive Layout
+- **Decision:** Replace `TextPresenter` with `PixiStage` + `PixiCoinPresenter` (deterministic angle math + pooled win particles), add `PixiSoundAdapter` with first-gesture WebAudio unlock (no tap-to-start gate), add `HtmlLoadingBar`, and implement responsive portrait/landscape/desktop CSS for `#pixi-container` and controls.
+- **Alternatives:** Gating gameplay behind a tap-to-start overlay, allocating per-round particle sprites, or using a fixed-size canvas.
+- **Why:** First-gesture unlock preserves immediate playability without blocking the first spin; pooled particles avoid GC spikes on win bursts; deterministic angle math keeps Turbo/skip and normal spins visually consistent; responsive CSS adapts `#pixi-container` cleanly across mobile portrait, mobile landscape, and desktop.
+- **Evidence:** Commits `8757af7`, `61803be`; 80 Vitest unit tests, standalone Edge e2e, and 9 real-mock Edge rounds + `#pixi-container` canvas verified across `390x844` portrait (`356x220`), `844x390` landscape (`338x271`), and desktop (`482x360`) with 0 console/page errors.
+- **Revisit:** If M4+ adds multi-game stage switching or Spine/sprite-atlas coin assets.
