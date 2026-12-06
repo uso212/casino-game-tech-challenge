@@ -344,7 +344,6 @@ export const roundReducer: RoundReducer = (
           bet: event.bet,
           betGeneration: nextBetGen,
           quote: null,
-          pendingQuoteReqId: null,
           quoteRefreshQueued: false,
           repriceNotice: null,
         },
@@ -377,12 +376,28 @@ export const roundReducer: RoundReducer = (
     case "QUOTE_RECEIVED": {
       if (
         event.connectionGeneration !== state.connectionGeneration ||
-        event.betGeneration !== state.betGeneration ||
         (state.phase !== "Idle" && state.phase !== "Settled") ||
         state.pendingQuoteReqId === null ||
         event.reqId !== state.pendingQuoteReqId
       ) {
         return [state, []];
+      }
+      if (event.betGeneration !== state.betGeneration) {
+        const drainedState: RoundState = {
+          ...state,
+          pendingQuoteReqId: null,
+          quoteRefreshQueued: false,
+          quote: null,
+        };
+        if (
+          (state.quoteRefreshQueued || state.quote === null) &&
+          state.balance !== null &&
+          !state.sessionReplaced
+        ) {
+          const [nextState, quoteEffect] = issueQuote(drainedState);
+          return [nextState, quoteEffect ? [quoteEffect] : []];
+        }
+        return [drainedState, []];
       }
       if (
         state.quoteRefreshQueued &&
@@ -483,7 +498,6 @@ export const roundReducer: RoundReducer = (
           phase: "Requesting",
           requestGeneration: nextReqGen,
           pendingReqId: reqId,
-          pendingQuoteReqId: null,
           quoteRefreshQueued: false,
           activeRound: null,
           activePlaybackToken: null,
@@ -631,6 +645,7 @@ export const roundReducer: RoundReducer = (
         phase: "Settled",
         balance: event.balance,
         pendingReqId: null,
+        quote: null,
         isSlow: false,
         activeRound: {
           ...state.activeRound,
@@ -777,28 +792,26 @@ export const roundReducer: RoundReducer = (
             ]
           : [];
 
-      if (state.phase === "Requesting" && event.code === "QUOTE_EXPIRED") {
-        const [nextState, quoteEffect] = issueQuote({
-          ...state,
-          phase: nextPhase,
-          pendingReqId: null,
-          quote: null,
-          isSlow: false,
-          lastError: error,
-        });
+      const nextBaseState: RoundState = {
+        ...state,
+        phase: nextPhase,
+        pendingReqId: null,
+        quote: event.code === "QUOTE_EXPIRED" ? null : state.quote,
+        isSlow: false,
+        lastError: error,
+      };
+
+      if (
+        state.phase === "Requesting" &&
+        nextBaseState.quote === null &&
+        nextBaseState.balance !== null &&
+        !nextBaseState.sessionReplaced
+      ) {
+        const [nextState, quoteEffect] = issueQuote(nextBaseState);
         return [nextState, quoteEffect ? [...effects, quoteEffect] : effects];
       }
 
-      return [
-        {
-          ...state,
-          phase: nextPhase,
-          pendingReqId: null,
-          isSlow: false,
-          lastError: error,
-        },
-        effects,
-      ];
+      return [nextBaseState, effects];
     }
 
     case "REQUEST_SLOW": {

@@ -101,3 +101,13 @@ Append-only log of AI proposals, dispositions (`kept` | `changed` | `rejected`),
 - **Why:** R1c returned `CHANGES_REQUESTED` for 2 major bugs (duplicate in-flight `get_quote` requests and stale `quote` remaining flippable after `place_round` `QUOTE_EXPIRED`) and 1 minor UI status precedence issue.
 - **Verification:** Added `quoteRefreshQueued` single-flight gating to `RoundState` and `roundReducer`, invalidated `quote` and re-issued `get_quote` on `Requesting` `QUOTE_EXPIRED`, prioritized `isSlow`/`Recovering` status in `HtmlCoinflipControls`, added unit tests, and verified with `npm run verify` and `npm run test:e2e`.
 - **Related D-##:** `D-10`
+
+## AI-11 Independent Review R1d Rejection and In-Flight Quote / Post-Ack / Error-Path Fixes
+
+- **Tool:** Independent reviewer R1d
+- **Prompt/context:** Follow-up review of `48a9540` on `feat/m1-vertical-slice`.
+- **Proposed:** Ship `48a9540` while resetting `pendingQuoteReqId` on `SET_BET` and `FLIP_REQUESTED`, dropping stale-bet `QUOTE_RECEIVED` before draining `pendingQuoteReqId`, leaving old `quote` populated on `ACKED_RECEIVED`, and skipping `issueQuote` when `Requesting` returns to `Idle`/`Settled` with `quote === null` on a non-`QUOTE_EXPIRED` error.
+- **Disposition:** `rejected`
+- **Why:** R1d returned `CHANGES_REQUESTED` for 2 major bugs: (1) `SET_BET`/`FLIP_REQUESTED` clearing `pendingQuoteReqId` and `ACKED_RECEIVED` leaving the old `quote` active allowed concurrent `get_quote`s or a second `FLIP_REQUESTED` before post-ack refresh resolved, and (2) `QUOTE_EXPIRED` during `Requesting` followed by a non-`QUOTE_EXPIRED` `ERROR_RECEIVED` (e.g. `INTERNAL`) left `Idle`/`Settled` wedged with `quote === null`.
+- **Verification:** Retained `pendingQuoteReqId` across `SET_BET` and `FLIP_REQUESTED`, drained stale-bet `QUOTE_RECEIVED` replies before issuing queued/latest-bet quotes, cleared `quote` on `ACKED_RECEIVED`, re-issued `get_quote` on `Requesting` error return when `quote === null`, added unit tests in `tests/unit/domain/reducer.test.ts`, and verified with `npm run verify` and `npm run test:e2e`.
+- **Related D-##:** `D-10`

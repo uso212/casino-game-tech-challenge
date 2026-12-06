@@ -121,6 +121,15 @@ describe("CompositionRoot quote debouncing and fencing", () => {
     const initialQuoteReq = ws.sent.find((m) => m.type === "get_quote");
     expect(initialQuoteReq?.reqId).toBe("quote-0-0-1");
 
+    ws.receive({
+      type: "quote",
+      reqId: initialQuoteReq!.reqId,
+      quoteId: "q-initial",
+      bet: 1,
+      multiplier: 1.95,
+      expiresAt: "2026-12-06T00:05:00.000Z",
+    });
+
     // Change bet -> starts 150ms quote_debounce timer
     capturedStore!.dispatch({ type: "SET_BET", bet: 5 });
     expect(ws.sent.filter((m) => m.type === "get_quote")).toHaveLength(1);
