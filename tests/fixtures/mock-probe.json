@@ -1,13 +1,13 @@
 {
-  "probedAt": "2026-12-06T03:01:20.547Z",
+  "probedAt": "2026-12-06T03:32:24.738Z",
   "endpoint": "ws://localhost:8080",
   "messages": {
     "welcome": {
       "reqId": "probe-1",
       "type": "welcome",
-      "sessionId": "s_9a690668",
+      "sessionId": "s_4fd29a46",
       "gameId": "coinflip",
-      "userId": "probe-1796526080547",
+      "userId": "probe-1796527944738",
       "balance": 1000,
       "openRound": null,
       "resumed": false
@@ -29,23 +29,23 @@
     "quote": {
       "reqId": "probe-5",
       "type": "quote",
-      "quoteId": "s_9a690668-q1",
+      "quoteId": "s_4fd29a46-q1",
       "bet": 10,
       "multiplier": 1.95,
-      "expiresAt": "2026-12-06T03:01:50.609Z"
+      "expiresAt": "2026-12-06T03:32:54.804Z"
     },
     "round": {
       "reqId": "probe-9",
       "type": "round",
       "round": {
-        "id": "s_9a690668-r1",
+        "id": "s_4fd29a46-r1",
         "bet": 10,
         "pick": "heads",
-        "result": "tails",
+        "result": "heads",
         "multiplier": 1.95,
-        "payout": 0,
+        "payout": 19.5,
         "state": "open",
-        "createdAt": "2026-12-06T03:01:20.611Z"
+        "createdAt": "2026-12-06T03:32:24.808Z"
       }
     },
     "balance_changed": {
@@ -55,27 +55,27 @@
     "welcomeResumed": {
       "reqId": "probe-1",
       "type": "welcome",
-      "sessionId": "s_9a690668",
+      "sessionId": "s_4fd29a46",
       "gameId": "coinflip",
-      "userId": "probe-1796526080547",
+      "userId": "probe-1796527944738",
       "balance": 990,
       "openRound": {
-        "id": "s_9a690668-r1",
+        "id": "s_4fd29a46-r1",
         "bet": 10,
         "pick": "heads",
-        "result": "tails",
+        "result": "heads",
         "multiplier": 1.95,
-        "payout": 0,
+        "payout": 19.5,
         "state": "open",
-        "createdAt": "2026-12-06T03:01:20.611Z"
+        "createdAt": "2026-12-06T03:32:24.808Z"
       },
       "resumed": true
     },
     "acked": {
       "reqId": "probe-2",
       "type": "acked",
-      "roundId": "s_9a690668-r1",
-      "balance": 990
+      "roundId": "s_4fd29a46-r1",
+      "balance": 1009.5
     },
     "session_replaced": {
       "type": "session_replaced"
@@ -165,7 +165,7 @@
       "reqId": "probe-10",
       "type": "error",
       "code": "ROUND_OPEN",
-      "message": "round s_9a690668-r1 is still open; ack it first"
+      "message": "round s_4fd29a46-r1 is still open; ack it first"
     }
   },
   "closeCodes": {
@@ -180,16 +180,32 @@
     "HELLO_REQUIRED": {
       "code": 4002,
       "reason": "HELLO_REQUIRED"
+    },
+    "UNKNOWN_GAME": {
+      "code": 4004,
+      "reason": "UNKNOWN_GAME"
+    },
+    "SIMULATED_DROP": {
+      "covered": true,
+      "code": 1011,
+      "reason": "simulated drop"
     }
   },
   "quoteTtlMs": 30000,
-  "reconnectReplayOrder": ["welcome"],
+  "reconnectReplayOrder": [
+    "welcome"
+  ],
   "notes": {
-    "quoteChangedShape": {
-      "type": "quote_changed",
-      "quoteId": "string",
-      "bet": "number",
-      "multiplier": "number"
+    "quote_changed": {
+      "observed": false,
+      "covered": false,
+      "reason": "tierShift probabilityPerMinute is capped at [0, 1] per minute in mock config and cannot be deterministically forced within a bounded <5s probe wait",
+      "shape": {
+        "type": "quote_changed",
+        "quoteId": "string",
+        "bet": "number",
+        "multiplier": "number"
+      }
     }
   }
 }

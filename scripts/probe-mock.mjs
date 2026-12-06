@@ -1,9 +1,15 @@
+import { spawn } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 
 import WebSocket from "ws";
 
 const BASE_URL = process.env.COINFLIP_URL ?? "ws://localhost:8080";
+const MOCK_DIR =
+  process.env.COINFLIP_MOCK_DIR ??
+  "C:\\Users\\jonat\\Documents\\challenge-coinflip";
+const FAULT_PROBE_PORT = Number(process.env.COINFLIP_FAULT_PORT ?? 8089);
 const OUT_PATH = path.resolve("tests/fixtures/mock-probe.json");
 const TIMEOUT_MS = 5000;
 
@@ -111,11 +117,17 @@ async function run() {
     quoteTtlMs: null,
     reconnectReplayOrder: [],
     notes: {
-      quoteChangedShape: {
-        type: "quote_changed",
-        quoteId: "string",
-        bet: "number",
-        multiplier: "number",
+      quote_changed: {
+        observed: false,
+        covered: false,
+        reason:
+          "tierShift probabilityPerMinute is capped at [0, 1] per minute in mock config and cannot be deterministically forced within a bounded <5s probe wait",
+        shape: {
+          type: "quote_changed",
+          quoteId: "string",
+          bet: "number",
+          multiplier: "number",
+        },
       },
     },
   };
@@ -261,7 +273,7 @@ async function run() {
 
   c3.ws.close();
 
-  // 11. Probe MISSING_USER (4001) and HELLO_REQUIRED (4002)
+  // 11. Probe MISSING_USER (4001), HELLO_REQUIRED (4002), UNKNOWN_GAME (4004)
   const cNoUser = await connectClient(makeWsUrl(BASE_URL, "/games/coinflip"));
   recorded.closeCodes.MISSING_USER = await cNoUser.waitClose();
 
@@ -271,9 +283,106 @@ async function run() {
   cNoHello.send("ping");
   recorded.closeCodes.HELLO_REQUIRED = await cNoHello.waitClose();
 
+  const cUnknownGame = await connectClient(
+    makeWsUrl(BASE_URL, "/games/unknown-game", { userId: `${userId}-ug` }),
+  );
+  recorded.closeCodes.UNKNOWN_GAME = await cUnknownGame.waitClose();
+
+  // 12. Probe simulated drop (1011) against a separate seeded --faults on mock
+  recorded.closeCodes.SIMULATED_DROP = await probeSimulatedDrop(userId);
+
   fs.mkdirSync(path.dirname(OUT_PATH), { recursive: true });
   fs.writeFileSync(OUT_PATH, JSON.stringify(recorded, null, 2) + "\n");
   console.log(`Wrote ${OUT_PATH}`);
+}
+
+async function probeSimulatedDrop(userId) {
+  const mainPath = path.join(MOCK_DIR, "src", "main.ts");
+  if (!fs.existsSync(mainPath)) {
+    return {
+      covered: false,
+      reason: `Mock server not found at ${MOCK_DIR}`,
+    };
+  }
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "coinflip-probe-"));
+  const fixturePath = path.join(tmpDir, "drop-probe.json");
+  const fixture = {
+    seed: "probe-drop-seed",
+    startingBalance: 1000,
+    tiers: [
+      { upTo: 20, multiplier: 1.95 },
+      { upTo: null, multiplier: 1.85 },
+    ],
+    faults: {
+      latency: { probability: 0, delayMs: 0 },
+      internalError: { probability: 0 },
+      socketDrop: { intervalMs: 200, jitterMs: 0 },
+      tierShift: { probabilityPerMinute: 0, delta: 0.05 },
+      duplicate: { probability: 0 },
+    },
+  };
+  fs.writeFileSync(fixturePath, JSON.stringify(fixture, null, 2));
+
+  const mockProc = spawn(
+    process.execPath,
+    [
+      mainPath,
+      "--seed",
+      "probe-drop-seed",
+      "--faults",
+      "on",
+      "--fixture",
+      fixturePath,
+    ],
+    {
+      cwd: MOCK_DIR,
+      env: { ...process.env, PORT: String(FAULT_PROBE_PORT) },
+      stdio: "ignore",
+    },
+  );
+
+  try {
+    const faultUrl = `ws://localhost:${FAULT_PROBE_PORT}`;
+    const cDrop = await connectWithRetry(
+      makeWsUrl(faultUrl, "/games/coinflip", { userId: `${userId}-drop` }),
+    );
+    const closePromise = cDrop.waitClose();
+    cDrop.send("hello", { clientVersion: "m0-probe-drop" });
+    await cDrop.next((m) => m.type === "welcome", "drop-probe welcome");
+    const dropClose = await Promise.race([
+      closePromise,
+      new Promise((_, rej) =>
+        setTimeout(
+          () => rej(new Error("Timeout waiting for 1011 simulated drop")),
+          TIMEOUT_MS,
+        ),
+      ),
+    ]);
+    return { covered: true, ...dropClose };
+  } catch (err) {
+    return {
+      covered: false,
+      reason: err instanceof Error ? err.message : String(err),
+    };
+  } finally {
+    mockProc.kill();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
+async function connectWithRetry(url, timeoutMs = TIMEOUT_MS) {
+  const deadline = Date.now() + timeoutMs;
+  let lastErr;
+  while (Date.now() < deadline) {
+    try {
+      return await connectClient(url);
+    } catch (err) {
+      lastErr = err;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+  }
+  throw lastErr ?? new Error(`Timed out connecting to ${url}`);
 }
 
 run().catch((err) => {
