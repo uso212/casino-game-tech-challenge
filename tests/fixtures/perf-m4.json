@@ -1,0 +1,1661 @@
+{
+  "before": {
+    "measuredAt": "2026-12-06T07:29:22.622Z",
+    "commitSha": "b6f8213",
+    "browser": "msedge",
+    "browserVersion": "158.0.4370.61",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "throttle": {
+      "downloadMbps": 1.6,
+      "uploadMbps": 0.75,
+      "latencyMs": 150,
+      "cpuRate": 4
+    },
+    "dist": {
+      "fileCount": 28,
+      "jsFileCount": 21,
+      "totalRawKiB": 657.99,
+      "totalGzKiB": 206.41,
+      "entryGzKiB": 25.15
+    },
+    "summary": {
+      "runs": 5,
+      "medianTimeToFirstVisibleCanvasMs": 2610,
+      "minTimeToFirstVisibleCanvasMs": 2431,
+      "maxTimeToFirstVisibleCanvasMs": 2658,
+      "medianTimeToPlayableMs": 2648,
+      "minTimeToPlayableMs": 2460,
+      "maxTimeToPlayableMs": 2702,
+      "medianWsFirstQuoteMs": 1474,
+      "criticalTransferKiBGz": 167.2,
+      "totalTransferKiBGz": 167.2
+    },
+    "runs": [
+      {
+        "run": 1,
+        "timeToFirstVisibleCanvasMs": 2658,
+        "timeToPlayableMs": 2702,
+        "wsTimingMs": {
+          "connected": 1261,
+          "welcome": 1404,
+          "firstQuote": 1429
+        },
+        "criticalTransferKiBGz": 167.2,
+        "totalTransferKiBGz": 167.2,
+        "totalTransferBytes": 179741,
+        "requests": [
+          {
+            "path": "/",
+            "type": "Document",
+            "status": 200,
+            "transferBytes": 1513,
+            "gzBytes": 1234
+          },
+          {
+            "path": "/assets/ImageSource-CLgcEBAe.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 694,
+            "gzBytes": 257
+          },
+          {
+            "path": "/assets/lib-BZNdyUjv.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 1671,
+            "gzBytes": 1301
+          },
+          {
+            "path": "/assets/init-eOGyFCw2.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 8800,
+            "gzBytes": 8411
+          },
+          {
+            "path": "/assets/index-DN9y8dsL.css",
+            "type": "Stylesheet",
+            "status": 200,
+            "transferBytes": 1846,
+            "gzBytes": 1484
+          },
+          {
+            "path": "/assets/CanvasPool-CJMbzpzR.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 9085,
+            "gzBytes": 8715
+          },
+          {
+            "path": "/assets/BatchableSprite-D81LB4mV.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 8760,
+            "gzBytes": 8377
+          },
+          {
+            "path": "/assets/canvasUtils-CuOTktEX.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 2301,
+            "gzBytes": 1931
+          },
+          {
+            "path": "/assets/getTextureBatchBindGroup-DZYLiP4k.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 699,
+            "gzBytes": 288
+          },
+          {
+            "path": "/assets/index-C_Uj0OXu.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 26160,
+            "gzBytes": 25756
+          },
+          {
+            "path": "/assets/Ticker-DtIBeKe9.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 27422,
+            "gzBytes": 26952
+          },
+          {
+            "path": "/assets/getPo2TextureFromSource-QOSiqkYR.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 788,
+            "gzBytes": 314
+          },
+          {
+            "path": "/assets/Graphics-B3dQvfsI.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 23153,
+            "gzBytes": 22737
+          },
+          {
+            "path": "/assets/lib-C9anIPBU.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 8245,
+            "gzBytes": 7850
+          },
+          {
+            "path": "/assets/Filter-CX_sjMsa.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 1206,
+            "gzBytes": 475
+          },
+          {
+            "path": "/assets/getTexelRangeRects-BqE_g0ah.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 3385,
+            "gzBytes": 2997
+          },
+          {
+            "path": "/favicon.png",
+            "type": "Other",
+            "status": 200,
+            "transferBytes": 1093,
+            "gzBytes": 853
+          },
+          {
+            "path": "/assets/RenderTargetSystem-B5hkAQ6A.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 15142,
+            "gzBytes": 14755
+          },
+          {
+            "path": "/assets/WebGLRenderer-CP_Aq6-0.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 21092,
+            "gzBytes": 20651
+          },
+          {
+            "path": "/assets/init-DZwtfLrY.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 5129,
+            "gzBytes": 4750
+          },
+          {
+            "path": "/assets/browserAll-Btd95255.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 11557,
+            "gzBytes": 11129
+          }
+        ]
+      },
+      {
+        "run": 2,
+        "timeToFirstVisibleCanvasMs": 2565,
+        "timeToPlayableMs": 2614,
+        "wsTimingMs": {
+          "connected": 1339,
+          "welcome": 1535,
+          "firstQuote": 1560
+        },
+        "criticalTransferKiBGz": 167.2,
+        "totalTransferKiBGz": 167.2,
+        "totalTransferBytes": 179741,
+        "requests": [
+          {
+            "path": "/",
+            "type": "Document",
+            "status": 200,
+            "transferBytes": 1513,
+            "gzBytes": 1234
+          },
+          {
+            "path": "/assets/ImageSource-CLgcEBAe.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 694,
+            "gzBytes": 257
+          },
+          {
+            "path": "/assets/lib-BZNdyUjv.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 1671,
+            "gzBytes": 1301
+          },
+          {
+            "path": "/assets/init-eOGyFCw2.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 8800,
+            "gzBytes": 8411
+          },
+          {
+            "path": "/assets/index-DN9y8dsL.css",
+            "type": "Stylesheet",
+            "status": 200,
+            "transferBytes": 1846,
+            "gzBytes": 1484
+          },
+          {
+            "path": "/assets/CanvasPool-CJMbzpzR.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 9085,
+            "gzBytes": 8715
+          },
+          {
+            "path": "/assets/BatchableSprite-D81LB4mV.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 8760,
+            "gzBytes": 8377
+          },
+          {
+            "path": "/assets/canvasUtils-CuOTktEX.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 2301,
+            "gzBytes": 1931
+          },
+          {
+            "path": "/assets/getTextureBatchBindGroup-DZYLiP4k.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 699,
+            "gzBytes": 288
+          },
+          {
+            "path": "/assets/index-C_Uj0OXu.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 26160,
+            "gzBytes": 25756
+          },
+          {
+            "path": "/assets/Ticker-DtIBeKe9.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 27422,
+            "gzBytes": 26952
+          },
+          {
+            "path": "/assets/getPo2TextureFromSource-QOSiqkYR.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 788,
+            "gzBytes": 314
+          },
+          {
+            "path": "/assets/Graphics-B3dQvfsI.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 23153,
+            "gzBytes": 22737
+          },
+          {
+            "path": "/assets/lib-C9anIPBU.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 8245,
+            "gzBytes": 7850
+          },
+          {
+            "path": "/assets/Filter-CX_sjMsa.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 1206,
+            "gzBytes": 475
+          },
+          {
+            "path": "/assets/getTexelRangeRects-BqE_g0ah.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 3385,
+            "gzBytes": 2997
+          },
+          {
+            "path": "/favicon.png",
+            "type": "Other",
+            "status": 200,
+            "transferBytes": 1093,
+            "gzBytes": 853
+          },
+          {
+            "path": "/assets/RenderTargetSystem-B5hkAQ6A.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 15142,
+            "gzBytes": 14755
+          },
+          {
+            "path": "/assets/WebGLRenderer-CP_Aq6-0.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 21092,
+            "gzBytes": 20651
+          },
+          {
+            "path": "/assets/init-DZwtfLrY.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 5129,
+            "gzBytes": 4750
+          },
+          {
+            "path": "/assets/browserAll-Btd95255.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 11557,
+            "gzBytes": 11129
+          }
+        ]
+      },
+      {
+        "run": 3,
+        "timeToFirstVisibleCanvasMs": 2610,
+        "timeToPlayableMs": 2648,
+        "wsTimingMs": {
+          "connected": 1317,
+          "welcome": 1384,
+          "firstQuote": 1474
+        },
+        "criticalTransferKiBGz": 167.2,
+        "totalTransferKiBGz": 167.2,
+        "totalTransferBytes": 179741,
+        "requests": [
+          {
+            "path": "/",
+            "type": "Document",
+            "status": 200,
+            "transferBytes": 1513,
+            "gzBytes": 1234
+          },
+          {
+            "path": "/assets/ImageSource-CLgcEBAe.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 694,
+            "gzBytes": 257
+          },
+          {
+            "path": "/assets/lib-BZNdyUjv.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 1671,
+            "gzBytes": 1301
+          },
+          {
+            "path": "/assets/init-eOGyFCw2.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 8800,
+            "gzBytes": 8411
+          },
+          {
+            "path": "/assets/index-DN9y8dsL.css",
+            "type": "Stylesheet",
+            "status": 200,
+            "transferBytes": 1846,
+            "gzBytes": 1484
+          },
+          {
+            "path": "/assets/CanvasPool-CJMbzpzR.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 9085,
+            "gzBytes": 8715
+          },
+          {
+            "path": "/assets/BatchableSprite-D81LB4mV.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 8760,
+            "gzBytes": 8377
+          },
+          {
+            "path": "/assets/getTextureBatchBindGroup-DZYLiP4k.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 699,
+            "gzBytes": 288
+          },
+          {
+            "path": "/assets/canvasUtils-CuOTktEX.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 2301,
+            "gzBytes": 1931
+          },
+          {
+            "path": "/assets/index-C_Uj0OXu.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 26160,
+            "gzBytes": 25756
+          },
+          {
+            "path": "/assets/Ticker-DtIBeKe9.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 27422,
+            "gzBytes": 26952
+          },
+          {
+            "path": "/assets/getPo2TextureFromSource-QOSiqkYR.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 788,
+            "gzBytes": 314
+          },
+          {
+            "path": "/assets/Graphics-B3dQvfsI.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 23153,
+            "gzBytes": 22737
+          },
+          {
+            "path": "/assets/lib-C9anIPBU.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 8245,
+            "gzBytes": 7850
+          },
+          {
+            "path": "/favicon.png",
+            "type": "Other",
+            "status": 200,
+            "transferBytes": 1093,
+            "gzBytes": 853
+          },
+          {
+            "path": "/assets/Filter-CX_sjMsa.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 1206,
+            "gzBytes": 475
+          },
+          {
+            "path": "/assets/getTexelRangeRects-BqE_g0ah.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 3385,
+            "gzBytes": 2997
+          },
+          {
+            "path": "/assets/RenderTargetSystem-B5hkAQ6A.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 15142,
+            "gzBytes": 14755
+          },
+          {
+            "path": "/assets/WebGLRenderer-CP_Aq6-0.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 21092,
+            "gzBytes": 20651
+          },
+          {
+            "path": "/assets/init-DZwtfLrY.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 5129,
+            "gzBytes": 4750
+          },
+          {
+            "path": "/assets/browserAll-Btd95255.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 11557,
+            "gzBytes": 11129
+          }
+        ]
+      },
+      {
+        "run": 4,
+        "timeToFirstVisibleCanvasMs": 2431,
+        "timeToPlayableMs": 2460,
+        "wsTimingMs": {
+          "connected": 1273,
+          "welcome": 1439,
+          "firstQuote": 1462
+        },
+        "criticalTransferKiBGz": 167.2,
+        "totalTransferKiBGz": 167.2,
+        "totalTransferBytes": 179741,
+        "requests": [
+          {
+            "path": "/",
+            "type": "Document",
+            "status": 200,
+            "transferBytes": 1513,
+            "gzBytes": 1234
+          },
+          {
+            "path": "/assets/ImageSource-CLgcEBAe.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 694,
+            "gzBytes": 257
+          },
+          {
+            "path": "/assets/lib-BZNdyUjv.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 1671,
+            "gzBytes": 1301
+          },
+          {
+            "path": "/assets/init-eOGyFCw2.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 8800,
+            "gzBytes": 8411
+          },
+          {
+            "path": "/assets/index-DN9y8dsL.css",
+            "type": "Stylesheet",
+            "status": 200,
+            "transferBytes": 1846,
+            "gzBytes": 1484
+          },
+          {
+            "path": "/assets/CanvasPool-CJMbzpzR.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 9085,
+            "gzBytes": 8715
+          },
+          {
+            "path": "/assets/BatchableSprite-D81LB4mV.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 8760,
+            "gzBytes": 8377
+          },
+          {
+            "path": "/assets/canvasUtils-CuOTktEX.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 2301,
+            "gzBytes": 1931
+          },
+          {
+            "path": "/assets/getTextureBatchBindGroup-DZYLiP4k.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 699,
+            "gzBytes": 288
+          },
+          {
+            "path": "/assets/index-C_Uj0OXu.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 26160,
+            "gzBytes": 25756
+          },
+          {
+            "path": "/assets/Ticker-DtIBeKe9.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 27422,
+            "gzBytes": 26952
+          },
+          {
+            "path": "/assets/getPo2TextureFromSource-QOSiqkYR.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 788,
+            "gzBytes": 314
+          },
+          {
+            "path": "/assets/Graphics-B3dQvfsI.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 23153,
+            "gzBytes": 22737
+          },
+          {
+            "path": "/assets/lib-C9anIPBU.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 8245,
+            "gzBytes": 7850
+          },
+          {
+            "path": "/assets/Filter-CX_sjMsa.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 1206,
+            "gzBytes": 475
+          },
+          {
+            "path": "/assets/getTexelRangeRects-BqE_g0ah.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 3385,
+            "gzBytes": 2997
+          },
+          {
+            "path": "/favicon.png",
+            "type": "Other",
+            "status": 200,
+            "transferBytes": 1093,
+            "gzBytes": 853
+          },
+          {
+            "path": "/assets/RenderTargetSystem-B5hkAQ6A.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 15142,
+            "gzBytes": 14755
+          },
+          {
+            "path": "/assets/WebGLRenderer-CP_Aq6-0.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 21092,
+            "gzBytes": 20651
+          },
+          {
+            "path": "/assets/init-DZwtfLrY.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 5129,
+            "gzBytes": 4750
+          },
+          {
+            "path": "/assets/browserAll-Btd95255.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 11557,
+            "gzBytes": 11129
+          }
+        ]
+      },
+      {
+        "run": 5,
+        "timeToFirstVisibleCanvasMs": 2643,
+        "timeToPlayableMs": 2672,
+        "wsTimingMs": {
+          "connected": 1321,
+          "welcome": 1581,
+          "firstQuote": 1631
+        },
+        "criticalTransferKiBGz": 167.2,
+        "totalTransferKiBGz": 167.2,
+        "totalTransferBytes": 179741,
+        "requests": [
+          {
+            "path": "/",
+            "type": "Document",
+            "status": 200,
+            "transferBytes": 1513,
+            "gzBytes": 1234
+          },
+          {
+            "path": "/assets/ImageSource-CLgcEBAe.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 694,
+            "gzBytes": 257
+          },
+          {
+            "path": "/assets/lib-BZNdyUjv.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 1671,
+            "gzBytes": 1301
+          },
+          {
+            "path": "/assets/init-eOGyFCw2.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 8800,
+            "gzBytes": 8411
+          },
+          {
+            "path": "/assets/index-DN9y8dsL.css",
+            "type": "Stylesheet",
+            "status": 200,
+            "transferBytes": 1846,
+            "gzBytes": 1484
+          },
+          {
+            "path": "/assets/CanvasPool-CJMbzpzR.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 9085,
+            "gzBytes": 8715
+          },
+          {
+            "path": "/assets/BatchableSprite-D81LB4mV.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 8760,
+            "gzBytes": 8377
+          },
+          {
+            "path": "/assets/canvasUtils-CuOTktEX.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 2301,
+            "gzBytes": 1931
+          },
+          {
+            "path": "/assets/getTextureBatchBindGroup-DZYLiP4k.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 699,
+            "gzBytes": 288
+          },
+          {
+            "path": "/assets/index-C_Uj0OXu.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 26160,
+            "gzBytes": 25756
+          },
+          {
+            "path": "/assets/Ticker-DtIBeKe9.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 27422,
+            "gzBytes": 26952
+          },
+          {
+            "path": "/assets/getPo2TextureFromSource-QOSiqkYR.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 788,
+            "gzBytes": 314
+          },
+          {
+            "path": "/assets/Graphics-B3dQvfsI.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 23153,
+            "gzBytes": 22737
+          },
+          {
+            "path": "/assets/lib-C9anIPBU.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 8245,
+            "gzBytes": 7850
+          },
+          {
+            "path": "/assets/Filter-CX_sjMsa.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 1206,
+            "gzBytes": 475
+          },
+          {
+            "path": "/assets/getTexelRangeRects-BqE_g0ah.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 3385,
+            "gzBytes": 2997
+          },
+          {
+            "path": "/assets/RenderTargetSystem-B5hkAQ6A.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 15142,
+            "gzBytes": 14755
+          },
+          {
+            "path": "/assets/WebGLRenderer-CP_Aq6-0.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 21092,
+            "gzBytes": 20651
+          },
+          {
+            "path": "/favicon.png",
+            "type": "Other",
+            "status": 200,
+            "transferBytes": 1093,
+            "gzBytes": 853
+          },
+          {
+            "path": "/assets/init-DZwtfLrY.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 5129,
+            "gzBytes": 4750
+          },
+          {
+            "path": "/assets/browserAll-Btd95255.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 11557,
+            "gzBytes": 11129
+          }
+        ]
+      }
+    ]
+  },
+  "after": {
+    "measuredAt": "2026-12-06T07:32:37.800Z",
+    "commitSha": "b6f8213",
+    "browser": "msedge",
+    "browserVersion": "158.0.4370.61",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "throttle": {
+      "downloadMbps": 1.6,
+      "uploadMbps": 0.75,
+      "latencyMs": 150,
+      "cpuRate": 4
+    },
+    "dist": {
+      "fileCount": 28,
+      "jsFileCount": 21,
+      "totalRawKiB": 658.02,
+      "totalGzKiB": 206.42,
+      "entryGzKiB": 25.17
+    },
+    "summary": {
+      "runs": 5,
+      "medianTimeToFirstVisibleCanvasMs": 2359,
+      "minTimeToFirstVisibleCanvasMs": 2321,
+      "maxTimeToFirstVisibleCanvasMs": 2491,
+      "medianTimeToPlayableMs": 2382,
+      "minTimeToPlayableMs": 2350,
+      "maxTimeToPlayableMs": 2523,
+      "medianWsFirstQuoteMs": 1399,
+      "criticalTransferKiBGz": 159.55,
+      "totalTransferKiBGz": 159.55
+    },
+    "runs": [
+      {
+        "run": 1,
+        "timeToFirstVisibleCanvasMs": 2491,
+        "timeToPlayableMs": 2523,
+        "wsTimingMs": {
+          "connected": 1224,
+          "welcome": 1401,
+          "firstQuote": 1423
+        },
+        "criticalTransferKiBGz": 159.55,
+        "totalTransferKiBGz": 159.55,
+        "totalTransferBytes": 171514,
+        "requests": [
+          {
+            "path": "/",
+            "type": "Document",
+            "status": 200,
+            "transferBytes": 1512,
+            "gzBytes": 1232
+          },
+          {
+            "path": "/assets/ImageSource-CLgcEBAe.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 694,
+            "gzBytes": 257
+          },
+          {
+            "path": "/assets/lib-BZNdyUjv.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 1671,
+            "gzBytes": 1301
+          },
+          {
+            "path": "/assets/init-eOGyFCw2.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 8800,
+            "gzBytes": 8411
+          },
+          {
+            "path": "/assets/index-DN9y8dsL.css",
+            "type": "Stylesheet",
+            "status": 200,
+            "transferBytes": 1846,
+            "gzBytes": 1484
+          },
+          {
+            "path": "/assets/CanvasPool-CJMbzpzR.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 9085,
+            "gzBytes": 8715
+          },
+          {
+            "path": "/assets/BatchableSprite-D81LB4mV.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 8760,
+            "gzBytes": 8377
+          },
+          {
+            "path": "/assets/getTextureBatchBindGroup-DZYLiP4k.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 699,
+            "gzBytes": 288
+          },
+          {
+            "path": "/assets/canvasUtils-CuOTktEX.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 2301,
+            "gzBytes": 1931
+          },
+          {
+            "path": "/assets/index-CgzPig4G.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 26179,
+            "gzBytes": 25774
+          },
+          {
+            "path": "/assets/Ticker-DtIBeKe9.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 27422,
+            "gzBytes": 26952
+          },
+          {
+            "path": "/assets/getPo2TextureFromSource-QOSiqkYR.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 788,
+            "gzBytes": 314
+          },
+          {
+            "path": "/assets/Graphics-B3dQvfsI.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 23153,
+            "gzBytes": 22737
+          },
+          {
+            "path": "/assets/Filter-CX_sjMsa.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 1206,
+            "gzBytes": 475
+          },
+          {
+            "path": "/assets/getTexelRangeRects-BqE_g0ah.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 3385,
+            "gzBytes": 2997
+          },
+          {
+            "path": "/favicon.png",
+            "type": "Other",
+            "status": 200,
+            "transferBytes": 1093,
+            "gzBytes": 853
+          },
+          {
+            "path": "/assets/RenderTargetSystem-B5hkAQ6A.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 15142,
+            "gzBytes": 14755
+          },
+          {
+            "path": "/assets/WebGLRenderer-CP_Aq6-0.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 21092,
+            "gzBytes": 20651
+          },
+          {
+            "path": "/assets/init-DZwtfLrY.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 5129,
+            "gzBytes": 4750
+          },
+          {
+            "path": "/assets/browserAll-Btd95255.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 11557,
+            "gzBytes": 11129
+          }
+        ]
+      },
+      {
+        "run": 2,
+        "timeToFirstVisibleCanvasMs": 2359,
+        "timeToPlayableMs": 2382,
+        "wsTimingMs": {
+          "connected": 1167,
+          "welcome": 1349,
+          "firstQuote": 1375
+        },
+        "criticalTransferKiBGz": 159.55,
+        "totalTransferKiBGz": 159.55,
+        "totalTransferBytes": 171514,
+        "requests": [
+          {
+            "path": "/",
+            "type": "Document",
+            "status": 200,
+            "transferBytes": 1512,
+            "gzBytes": 1232
+          },
+          {
+            "path": "/assets/ImageSource-CLgcEBAe.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 694,
+            "gzBytes": 257
+          },
+          {
+            "path": "/assets/lib-BZNdyUjv.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 1671,
+            "gzBytes": 1301
+          },
+          {
+            "path": "/assets/init-eOGyFCw2.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 8800,
+            "gzBytes": 8411
+          },
+          {
+            "path": "/assets/index-DN9y8dsL.css",
+            "type": "Stylesheet",
+            "status": 200,
+            "transferBytes": 1846,
+            "gzBytes": 1484
+          },
+          {
+            "path": "/assets/CanvasPool-CJMbzpzR.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 9085,
+            "gzBytes": 8715
+          },
+          {
+            "path": "/assets/BatchableSprite-D81LB4mV.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 8760,
+            "gzBytes": 8377
+          },
+          {
+            "path": "/assets/canvasUtils-CuOTktEX.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 2301,
+            "gzBytes": 1931
+          },
+          {
+            "path": "/assets/getTextureBatchBindGroup-DZYLiP4k.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 699,
+            "gzBytes": 288
+          },
+          {
+            "path": "/assets/index-CgzPig4G.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 26179,
+            "gzBytes": 25774
+          },
+          {
+            "path": "/assets/Ticker-DtIBeKe9.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 27422,
+            "gzBytes": 26952
+          },
+          {
+            "path": "/assets/getPo2TextureFromSource-QOSiqkYR.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 788,
+            "gzBytes": 314
+          },
+          {
+            "path": "/assets/Graphics-B3dQvfsI.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 23153,
+            "gzBytes": 22737
+          },
+          {
+            "path": "/assets/Filter-CX_sjMsa.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 1206,
+            "gzBytes": 475
+          },
+          {
+            "path": "/assets/getTexelRangeRects-BqE_g0ah.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 3385,
+            "gzBytes": 2997
+          },
+          {
+            "path": "/favicon.png",
+            "type": "Other",
+            "status": 200,
+            "transferBytes": 1093,
+            "gzBytes": 853
+          },
+          {
+            "path": "/assets/RenderTargetSystem-B5hkAQ6A.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 15142,
+            "gzBytes": 14755
+          },
+          {
+            "path": "/assets/WebGLRenderer-CP_Aq6-0.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 21092,
+            "gzBytes": 20651
+          },
+          {
+            "path": "/assets/init-DZwtfLrY.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 5129,
+            "gzBytes": 4750
+          },
+          {
+            "path": "/assets/browserAll-Btd95255.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 11557,
+            "gzBytes": 11129
+          }
+        ]
+      },
+      {
+        "run": 3,
+        "timeToFirstVisibleCanvasMs": 2321,
+        "timeToPlayableMs": 2350,
+        "wsTimingMs": {
+          "connected": 1206,
+          "welcome": 1375,
+          "firstQuote": 1399
+        },
+        "criticalTransferKiBGz": 159.55,
+        "totalTransferKiBGz": 159.55,
+        "totalTransferBytes": 171514,
+        "requests": [
+          {
+            "path": "/",
+            "type": "Document",
+            "status": 200,
+            "transferBytes": 1512,
+            "gzBytes": 1232
+          },
+          {
+            "path": "/assets/ImageSource-CLgcEBAe.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 694,
+            "gzBytes": 257
+          },
+          {
+            "path": "/assets/lib-BZNdyUjv.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 1671,
+            "gzBytes": 1301
+          },
+          {
+            "path": "/assets/init-eOGyFCw2.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 8800,
+            "gzBytes": 8411
+          },
+          {
+            "path": "/assets/index-DN9y8dsL.css",
+            "type": "Stylesheet",
+            "status": 200,
+            "transferBytes": 1846,
+            "gzBytes": 1484
+          },
+          {
+            "path": "/assets/CanvasPool-CJMbzpzR.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 9085,
+            "gzBytes": 8715
+          },
+          {
+            "path": "/assets/canvasUtils-CuOTktEX.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 2301,
+            "gzBytes": 1931
+          },
+          {
+            "path": "/assets/BatchableSprite-D81LB4mV.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 8760,
+            "gzBytes": 8377
+          },
+          {
+            "path": "/assets/getTextureBatchBindGroup-DZYLiP4k.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 699,
+            "gzBytes": 288
+          },
+          {
+            "path": "/assets/index-CgzPig4G.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 26179,
+            "gzBytes": 25774
+          },
+          {
+            "path": "/assets/Ticker-DtIBeKe9.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 27422,
+            "gzBytes": 26952
+          },
+          {
+            "path": "/assets/getPo2TextureFromSource-QOSiqkYR.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 788,
+            "gzBytes": 314
+          },
+          {
+            "path": "/assets/Graphics-B3dQvfsI.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 23153,
+            "gzBytes": 22737
+          },
+          {
+            "path": "/assets/Filter-CX_sjMsa.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 1206,
+            "gzBytes": 475
+          },
+          {
+            "path": "/assets/getTexelRangeRects-BqE_g0ah.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 3385,
+            "gzBytes": 2997
+          },
+          {
+            "path": "/favicon.png",
+            "type": "Other",
+            "status": 200,
+            "transferBytes": 1093,
+            "gzBytes": 853
+          },
+          {
+            "path": "/assets/RenderTargetSystem-B5hkAQ6A.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 15142,
+            "gzBytes": 14755
+          },
+          {
+            "path": "/assets/WebGLRenderer-CP_Aq6-0.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 21092,
+            "gzBytes": 20651
+          },
+          {
+            "path": "/assets/init-DZwtfLrY.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 5129,
+            "gzBytes": 4750
+          },
+          {
+            "path": "/assets/browserAll-Btd95255.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 11557,
+            "gzBytes": 11129
+          }
+        ]
+      },
+      {
+        "run": 4,
+        "timeToFirstVisibleCanvasMs": 2361,
+        "timeToPlayableMs": 2396,
+        "wsTimingMs": {
+          "connected": 1210,
+          "welcome": 1382,
+          "firstQuote": 1404
+        },
+        "criticalTransferKiBGz": 159.55,
+        "totalTransferKiBGz": 159.55,
+        "totalTransferBytes": 171514,
+        "requests": [
+          {
+            "path": "/",
+            "type": "Document",
+            "status": 200,
+            "transferBytes": 1512,
+            "gzBytes": 1232
+          },
+          {
+            "path": "/assets/ImageSource-CLgcEBAe.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 694,
+            "gzBytes": 257
+          },
+          {
+            "path": "/assets/lib-BZNdyUjv.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 1671,
+            "gzBytes": 1301
+          },
+          {
+            "path": "/assets/init-eOGyFCw2.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 8800,
+            "gzBytes": 8411
+          },
+          {
+            "path": "/assets/index-DN9y8dsL.css",
+            "type": "Stylesheet",
+            "status": 200,
+            "transferBytes": 1846,
+            "gzBytes": 1484
+          },
+          {
+            "path": "/assets/CanvasPool-CJMbzpzR.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 9085,
+            "gzBytes": 8715
+          },
+          {
+            "path": "/assets/BatchableSprite-D81LB4mV.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 8760,
+            "gzBytes": 8377
+          },
+          {
+            "path": "/assets/canvasUtils-CuOTktEX.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 2301,
+            "gzBytes": 1931
+          },
+          {
+            "path": "/assets/getTextureBatchBindGroup-DZYLiP4k.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 699,
+            "gzBytes": 288
+          },
+          {
+            "path": "/assets/index-CgzPig4G.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 26179,
+            "gzBytes": 25774
+          },
+          {
+            "path": "/assets/Ticker-DtIBeKe9.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 27422,
+            "gzBytes": 26952
+          },
+          {
+            "path": "/assets/getPo2TextureFromSource-QOSiqkYR.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 788,
+            "gzBytes": 314
+          },
+          {
+            "path": "/assets/Graphics-B3dQvfsI.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 23153,
+            "gzBytes": 22737
+          },
+          {
+            "path": "/assets/Filter-CX_sjMsa.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 1206,
+            "gzBytes": 475
+          },
+          {
+            "path": "/assets/getTexelRangeRects-BqE_g0ah.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 3385,
+            "gzBytes": 2997
+          },
+          {
+            "path": "/favicon.png",
+            "type": "Other",
+            "status": 200,
+            "transferBytes": 1093,
+            "gzBytes": 853
+          },
+          {
+            "path": "/assets/RenderTargetSystem-B5hkAQ6A.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 15142,
+            "gzBytes": 14755
+          },
+          {
+            "path": "/assets/WebGLRenderer-CP_Aq6-0.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 21092,
+            "gzBytes": 20651
+          },
+          {
+            "path": "/assets/init-DZwtfLrY.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 5129,
+            "gzBytes": 4750
+          },
+          {
+            "path": "/assets/browserAll-Btd95255.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 11557,
+            "gzBytes": 11129
+          }
+        ]
+      },
+      {
+        "run": 5,
+        "timeToFirstVisibleCanvasMs": 2333,
+        "timeToPlayableMs": 2354,
+        "wsTimingMs": {
+          "connected": 1166,
+          "welcome": 1345,
+          "firstQuote": 1362
+        },
+        "criticalTransferKiBGz": 159.55,
+        "totalTransferKiBGz": 159.55,
+        "totalTransferBytes": 171514,
+        "requests": [
+          {
+            "path": "/",
+            "type": "Document",
+            "status": 200,
+            "transferBytes": 1512,
+            "gzBytes": 1232
+          },
+          {
+            "path": "/assets/ImageSource-CLgcEBAe.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 694,
+            "gzBytes": 257
+          },
+          {
+            "path": "/assets/lib-BZNdyUjv.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 1671,
+            "gzBytes": 1301
+          },
+          {
+            "path": "/assets/init-eOGyFCw2.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 8800,
+            "gzBytes": 8411
+          },
+          {
+            "path": "/assets/index-DN9y8dsL.css",
+            "type": "Stylesheet",
+            "status": 200,
+            "transferBytes": 1846,
+            "gzBytes": 1484
+          },
+          {
+            "path": "/assets/CanvasPool-CJMbzpzR.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 9085,
+            "gzBytes": 8715
+          },
+          {
+            "path": "/assets/BatchableSprite-D81LB4mV.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 8760,
+            "gzBytes": 8377
+          },
+          {
+            "path": "/assets/canvasUtils-CuOTktEX.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 2301,
+            "gzBytes": 1931
+          },
+          {
+            "path": "/assets/getTextureBatchBindGroup-DZYLiP4k.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 699,
+            "gzBytes": 288
+          },
+          {
+            "path": "/assets/index-CgzPig4G.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 26179,
+            "gzBytes": 25774
+          },
+          {
+            "path": "/assets/Ticker-DtIBeKe9.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 27422,
+            "gzBytes": 26952
+          },
+          {
+            "path": "/assets/getPo2TextureFromSource-QOSiqkYR.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 788,
+            "gzBytes": 314
+          },
+          {
+            "path": "/assets/Graphics-B3dQvfsI.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 23153,
+            "gzBytes": 22737
+          },
+          {
+            "path": "/assets/Filter-CX_sjMsa.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 1206,
+            "gzBytes": 475
+          },
+          {
+            "path": "/assets/getTexelRangeRects-BqE_g0ah.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 3385,
+            "gzBytes": 2997
+          },
+          {
+            "path": "/favicon.png",
+            "type": "Other",
+            "status": 200,
+            "transferBytes": 1093,
+            "gzBytes": 853
+          },
+          {
+            "path": "/assets/RenderTargetSystem-B5hkAQ6A.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 15142,
+            "gzBytes": 14755
+          },
+          {
+            "path": "/assets/WebGLRenderer-CP_Aq6-0.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 21092,
+            "gzBytes": 20651
+          },
+          {
+            "path": "/assets/init-DZwtfLrY.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 5129,
+            "gzBytes": 4750
+          },
+          {
+            "path": "/assets/browserAll-Btd95255.js",
+            "type": "Script",
+            "status": 200,
+            "transferBytes": 11557,
+            "gzBytes": 11129
+          }
+        ]
+      }
+    ]
+  }
+}
