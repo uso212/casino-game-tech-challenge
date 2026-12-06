@@ -8,9 +8,7 @@ import type {
   RoundState,
 } from "../../src/contracts/index.ts";
 
-function createInitialState(
-  overrides: Partial<RoundState> = {},
-): RoundState {
+function createInitialState(overrides: Partial<RoundState> = {}): RoundState {
   return {
     phase: "Idle",
     sessionId: null,
@@ -21,13 +19,19 @@ function createInitialState(
     requestGeneration: 0,
     connectionGeneration: 1,
     pendingReqId: null,
+    quoteSequence: 0,
+    pendingQuoteReqId: null,
+    quoteRefreshQueued: false,
     quote: null,
+    submittedQuoteMultiplier: null,
     activeRound: null,
     activePlaybackToken: null,
     turbo: false,
     resumed: false,
     sessionReplaced: false,
     isSlow: false,
+    ackRecoveryRoundId: null,
+    ackRecoveryAttempts: 0,
     repriceNotice: null,
     lastError: null,
     ...overrides,
@@ -121,7 +125,10 @@ const toyReducer: RoundReducer = (state, event) => {
     }
 
     case "FLIP_REQUESTED": {
-      if (!state.quote || (state.phase !== "Idle" && state.phase !== "Settled")) {
+      if (
+        !state.quote ||
+        (state.phase !== "Idle" && state.phase !== "Settled")
+      ) {
         return [state, []];
       }
       const nextReqGen = state.requestGeneration + 1;
@@ -593,9 +600,9 @@ describe("contracts walkthrough", () => {
 
     expect(state.phase).toBe("Presenting");
     expect(state.activeRound?.id).toBe("r-2");
-    expect(
-      effects.filter((e) => e.type === "START_PRESENTATION"),
-    ).toHaveLength(1);
+    expect(effects.filter((e) => e.type === "START_PRESENTATION")).toHaveLength(
+      1,
+    );
   });
 
   it("expresses session_replaced suppression followed by explicit TAKEOVER", () => {

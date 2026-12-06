@@ -19,6 +19,7 @@ export type RoundTimerId =
   | "slow_hint"
   | "mutation_deadline"
   | "quote_debounce"
+  | "quote_deadline"
   | "quote_expiry"
   | "heartbeat_ping"
   | "heartbeat_pong"
@@ -69,13 +70,19 @@ export interface RoundState {
   readonly requestGeneration: number;
   readonly connectionGeneration: number;
   readonly pendingReqId: string | null;
+  readonly quoteSequence: number;
+  readonly pendingQuoteReqId: string | null;
+  readonly quoteRefreshQueued: boolean;
   readonly quote: QuoteSnapshot | null;
+  readonly submittedQuoteMultiplier: number | null;
   readonly activeRound: RoundDto | null;
   readonly activePlaybackToken: string | null;
   readonly turbo: boolean;
   readonly resumed: boolean;
   readonly sessionReplaced: boolean;
   readonly isSlow: boolean;
+  readonly ackRecoveryRoundId: string | null;
+  readonly ackRecoveryAttempts: number;
   readonly repriceNotice: RepriceNotice | null;
   readonly lastError: {
     readonly code: ProtocolErrorCode;
@@ -87,6 +94,16 @@ export interface RoundState {
 export type RoundEvent =
   | { readonly type: "SELECT_PICK"; readonly pick: CoinPick }
   | { readonly type: "SET_BET"; readonly bet: number }
+  | {
+      readonly type: "QUOTE_DEBOUNCED";
+      readonly betGeneration: number;
+      readonly connectionGeneration: number;
+    }
+  | {
+      readonly type: "QUOTE_TIMEOUT";
+      readonly reqId: string;
+      readonly connectionGeneration: number;
+    }
   /**
    * Updates Turbo mode. When `turbo` is set to `true` during an in-flight
    * `Presenting` phase, the reducer uses the same `SKIP_PLAYBACK` path as
@@ -94,6 +111,7 @@ export type RoundEvent =
    */
   | { readonly type: "SET_TURBO"; readonly turbo: boolean }
   | { readonly type: "FLIP_REQUESTED"; readonly nowMs: number }
+  | { readonly type: "RETRY_QUOTE" }
   | { readonly type: "SKIP_PRESENTATION" }
   | { readonly type: "TAKEOVER_REQUESTED" }
   | { readonly type: "SOCKET_OPENED"; readonly connectionGeneration: number }

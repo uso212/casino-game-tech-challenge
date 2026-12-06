@@ -1,50 +1,133 @@
 import { Application } from "pixi.js";
 
-/** Options for bootstrapping the minimal empty-stage application. */
+import type {
+  ClientMessage,
+  Effect,
+  PresentationHandle,
+  QuoteSnapshot,
+  RoundEvent,
+  RoundTimerId,
+  ServerMessage,
+} from "../contracts/index.ts";
+import { createInitialRoundState, createRoundStore } from "../domain/index.ts";
+import {
+  BrowserClockPort,
+  BrowserWebSocketPort,
+  SessionStorageAdapter,
+} from "../engine/net/index.ts";
+import {
+  HtmlCoinflipControls,
+  TextPresenter,
+} from "../features/coinflip/index.ts";
+
+const RECONNECT_DELAY_MS = 1000;
+
+/** DOM elements used to bootstrap the game. */
 export interface CompositionRootOptions {
   readonly stageElement: HTMLElement;
+  readonly coinStageElement: HTMLElement;
 }
 
-/**
- * Minimal composition root for M0 baseline bootstrap.
- * Initializes an empty PixiJS v8 Application inside `stageElement` and handles
- * concurrent `start()` calls (single-flight) as well as cancellation if
- * `destroy()` is called before `app.init()` resolves.
- */
+interface RequestContext {
+  readonly type: ClientMessage["type"];
+  readonly requestGeneration: number;
+  readonly betGeneration: number;
+}
+
+const REPLY_TYPES: Record<ClientMessage["type"], ServerMessage["type"]> = {
+  hello: "welcome",
+  get_balance: "balance",
+  get_open_round: "open_round",
+  ping: "pong",
+  get_quote: "quote",
+  place_round: "round",
+  ack_round: "acked",
+};
+
+/** Wires the round store to browser services and owns their lifecycle. */
 export class CompositionRoot {
   readonly #stageElement: HTMLElement;
+  readonly #clock = new BrowserClockPort();
+  readonly #socket = new BrowserWebSocketPort();
+  readonly #sessions = new SessionStorageAdapter(
+    this.#socket.endpoint,
+    "coinflip",
+    this.#socket.userId,
+  );
+  readonly #presenter: TextPresenter;
+  readonly #store = createRoundStore(
+    createInitialRoundState({ sessionId: this.#sessions.read() }),
+    (effect) => this.#runEffect(effect),
+  );
+  readonly #timers = new Map<RoundTimerId, number>();
+  readonly #requests = new Map<string, RequestContext>();
+  #activePresentation: PresentationHandle | null = null;
   #app: Application | null = null;
   #startPromise: Promise<void> | null = null;
+  #controls: HtmlCoinflipControls | null = null;
+  #unsubscribe: (() => void) | undefined;
+  #scheduledQuote: QuoteSnapshot | null = null;
   #destroyed = false;
 
   constructor(options: CompositionRootOptions) {
     this.#stageElement = options.stageElement;
+    this.#presenter = new TextPresenter(options.coinStageElement, this.#clock);
   }
 
-  /** Initializes the PixiJS application and mounts its canvas (single-flight). */
+  /** Starts the game and mounts its Pixi canvas. */
   start(): Promise<void> {
-    if (this.#destroyed || this.#app) {
-      return Promise.resolve();
-    }
-    if (this.#startPromise) {
-      return this.#startPromise;
-    }
+    if (this.#startPromise) return this.#startPromise;
+    if (this.#destroyed || this.#app) return Promise.resolve();
 
-    this.#startPromise = this.#init().finally(() => {
-      this.#startPromise = null;
+    this.#controls = new HtmlCoinflipControls(this.#store, this.#clock);
+    this.#controls.render(this.#store.getState());
+    this.#unsubscribe = this.#store.subscribe((state) => {
+      this.#controls?.render(state);
+      const quote = state.phase === "Recovering" ? null : state.quote;
+      if (quote !== this.#scheduledQuote) {
+        this.#scheduledQuote = quote;
+        this.#cancelTimer("quote_expiry");
+        if (quote) {
+          this.#startTimer(
+            "quote_expiry",
+            Math.max(0, Date.parse(quote.expiresAt) - this.#clock.now()),
+          );
+        }
+      }
+      if (
+        state.sessionId !== null &&
+        state.sessionId !== this.#sessions.read()
+      ) {
+        this.#sessions.write(state.sessionId);
+      }
+    });
+    this.#socket.onOpen((info) =>
+      this.#store.dispatch({ type: "SOCKET_OPENED", ...info }),
+    );
+    this.#socket.onMessage((message, generation) =>
+      this.#receive(message, generation),
+    );
+    this.#socket.onClose(({ code, connectionGeneration }) => {
+      if (connectionGeneration !== this.#store.getState().connectionGeneration)
+        return;
+      this.#cancelPresentation();
+      this.#store.dispatch({
+        type: "SOCKET_DISCONNECTED",
+        code,
+        connectionGeneration,
+      });
+    });
+
+    const { sessionId, connectionGeneration } = this.#store.getState();
+    this.#runEffect({ type: "RESUME", sessionId, connectionGeneration });
+    this.#startPromise = this.#init().catch((error: unknown) => {
+      this.destroy();
+      throw error;
     });
     return this.#startPromise;
   }
 
   async #init(): Promise<void> {
-    // Ensure the stage element has non-zero CSS dimensions before resizeTo init.
-    if (this.#stageElement.clientWidth === 0) {
-      this.#stageElement.style.width = "100%";
-    }
-    if (this.#stageElement.clientHeight === 0) {
-      this.#stageElement.style.height = "100%";
-    }
-
     const app = new Application();
     await app.init({
       background: "#0f172a",
@@ -58,17 +141,271 @@ export class CompositionRoot {
       app.destroy(true, { children: true });
       return;
     }
-
     this.#app = app;
     this.#stageElement.appendChild(app.canvas);
   }
 
-  /** Tears down the PixiJS application and removes its canvas. */
-  destroy(): void {
-    this.#destroyed = true;
-    if (this.#app) {
-      this.#app.destroy(true, { children: true });
-      this.#app = null;
+  #send(message: ClientMessage): void {
+    const { requestGeneration, betGeneration } = this.#store.getState();
+    // Superseded quote requests can accumulate if the server drops responses.
+    if (this.#requests.size >= 128) {
+      const oldest = this.#requests.keys().next().value;
+      if (oldest !== undefined) this.#requests.delete(oldest);
     }
+    this.#requests.set(message.reqId, {
+      type: message.type,
+      requestGeneration,
+      betGeneration,
+    });
+    this.#socket.send(message);
+  }
+
+  #receive(message: ServerMessage, connectionGeneration: number): void {
+    const state = this.#store.getState();
+    if (connectionGeneration !== state.connectionGeneration) return;
+
+    const reqId = "reqId" in message ? message.reqId : undefined;
+    const context = reqId === undefined ? undefined : this.#requests.get(reqId);
+    if (reqId !== undefined && context === undefined) return;
+    if (
+      context &&
+      message.type !== "error" &&
+      message.type !== REPLY_TYPES[context.type]
+    )
+      return;
+    if (reqId !== undefined) this.#requests.delete(reqId);
+    const requestGeneration =
+      context?.requestGeneration ?? state.requestGeneration;
+    const betGeneration = context?.betGeneration ?? state.betGeneration;
+    let event: RoundEvent;
+    switch (message.type) {
+      case "welcome":
+        event = {
+          ...message,
+          type: "WELCOME_RECEIVED",
+          connectionGeneration,
+          requestGeneration,
+        };
+        break;
+      case "balance":
+      case "balance_changed":
+        if (
+          message.type === "balance" &&
+          context?.requestGeneration !== state.requestGeneration
+        ) {
+          return;
+        }
+        event = {
+          type: "BALANCE_CHANGED",
+          balance: message.balance,
+          connectionGeneration,
+        };
+        break;
+      case "quote":
+        event = {
+          ...message,
+          type: "QUOTE_RECEIVED",
+          connectionGeneration,
+          betGeneration,
+        };
+        break;
+      case "quote_changed":
+        event = { ...message, type: "QUOTE_CHANGED", connectionGeneration };
+        break;
+      case "open_round":
+        event = {
+          ...message,
+          type: "OPEN_ROUND_RECEIVED",
+          connectionGeneration,
+          requestGeneration,
+        };
+        break;
+      case "round":
+        event = {
+          ...message,
+          type: "ROUND_RECEIVED",
+          connectionGeneration,
+          requestGeneration,
+        };
+        break;
+      case "acked":
+        event = {
+          ...message,
+          type: "ACKED_RECEIVED",
+          connectionGeneration,
+          requestGeneration,
+        };
+        break;
+      case "error":
+        if (
+          (state.phase === "Requesting" ||
+            state.phase === "Acknowledging" ||
+            state.pendingReqId !== null) &&
+          reqId !== undefined &&
+          reqId !== state.pendingReqId
+        )
+          return;
+        event = {
+          ...message,
+          type: "ERROR_RECEIVED",
+          connectionGeneration,
+          requestGeneration,
+        };
+        break;
+      case "session_replaced":
+        this.#cancelPresentation();
+        event = { type: "SESSION_REPLACED", connectionGeneration };
+        break;
+      case "pong":
+        this.#cancelTimer("heartbeat_pong");
+        return;
+    }
+    this.#store.dispatch(event);
+  }
+
+  #runEffect(effect: Effect): void {
+    switch (effect.type) {
+      case "SEND_MESSAGE":
+        this.#send(effect.message);
+        break;
+      case "START_PRESENTATION": {
+        const { round, playbackToken, turbo } = effect;
+        const handle = this.#presenter.presentFlip(round, {
+          playbackToken,
+          turbo,
+        });
+        this.#activePresentation = handle;
+        void handle.promise.then(() => {
+          if (this.#activePresentation !== handle) return;
+          this.#activePresentation = null;
+          this.#store.dispatch({
+            type: "PRESENTATION_COMPLETE",
+            roundId: round.id,
+            playbackToken,
+          });
+        });
+        break;
+      }
+      case "SKIP_PLAYBACK":
+        this.#presenter.skip(effect.roundId, effect.playbackToken);
+        break;
+      case "CANCEL_PRESENTATION":
+        this.#cancelPresentation();
+        break;
+      case "START_TIMER":
+        this.#startTimer(effect.id, effect.delayMs);
+        break;
+      case "CANCEL_TIMER":
+        this.#cancelTimer(effect.id);
+        break;
+      case "RESUME":
+        if (effect.connectionGeneration !== 0) {
+          this.#startTimer("reconnect_backoff", RECONNECT_DELAY_MS);
+          break;
+        }
+        this.#connect(effect);
+        break;
+      case "TAKEOVER":
+        this.#cancelTimer("reconnect_backoff");
+        this.#connect(effect);
+        break;
+      case "PLAY_SFX":
+        break;
+    }
+  }
+
+  #connect(effect: Extract<Effect, { type: "RESUME" | "TAKEOVER" }>): void {
+    this.#requests.clear();
+    this.#socket.connect({
+      intent: effect.type,
+      sessionId: effect.sessionId,
+      connectionGeneration: effect.connectionGeneration,
+    });
+  }
+
+  #startTimer(id: RoundTimerId, delayMs: number): void {
+    this.#cancelTimer(id);
+    const scheduledState = this.#store.getState();
+    const timer = this.#clock.setTimeout(() => {
+      this.#timers.delete(id);
+      const state = this.#store.getState();
+      if (state.connectionGeneration !== scheduledState.connectionGeneration)
+        return;
+      const { connectionGeneration, requestGeneration, quote } = scheduledState;
+      switch (id) {
+        case "slow_hint":
+          this.#store.dispatch({ type: "REQUEST_SLOW", requestGeneration });
+          break;
+        case "mutation_deadline":
+        case "heartbeat_pong":
+          this.#store.dispatch({ type: "REQUEST_TIMEOUT", requestGeneration });
+          break;
+        case "quote_expiry":
+          if (quote)
+            this.#store.dispatch({
+              type: "QUOTE_EXPIRED",
+              quoteId: quote.quoteId,
+              expiresAt: quote.expiresAt,
+              nowMs: this.#clock.now(),
+            });
+          break;
+        case "quote_debounce":
+          this.#store.dispatch({
+            type: "QUOTE_DEBOUNCED",
+            connectionGeneration,
+            betGeneration: scheduledState.betGeneration,
+          });
+          break;
+        case "quote_deadline":
+          if (scheduledState.pendingQuoteReqId !== null)
+            this.#store.dispatch({
+              type: "QUOTE_TIMEOUT",
+              reqId: scheduledState.pendingQuoteReqId,
+              connectionGeneration,
+            });
+          break;
+        case "heartbeat_ping":
+          this.#send({
+            type: "ping",
+            reqId: `ping-${connectionGeneration}-${this.#clock.now()}`,
+          });
+          break;
+        case "reconnect_backoff":
+          if (!state.sessionReplaced)
+            this.#connect({
+              type: "RESUME",
+              sessionId: state.sessionId,
+              connectionGeneration,
+            });
+          break;
+      }
+    }, delayMs);
+    this.#timers.set(id, timer);
+  }
+
+  #cancelTimer(id: RoundTimerId): void {
+    const timer = this.#timers.get(id);
+    if (timer !== undefined) this.#clock.clearTimeout(timer);
+    this.#timers.delete(id);
+  }
+
+  #cancelPresentation(): void {
+    const handle = this.#activePresentation;
+    this.#activePresentation = null;
+    handle?.cancel();
+  }
+
+  /** Tears down the socket, timers and both views. */
+  destroy(): void {
+    if (this.#destroyed) return;
+    this.#destroyed = true;
+    this.#unsubscribe?.();
+    this.#controls?.destroy();
+    this.#socket.destroy();
+    for (const id of this.#timers.keys()) this.#cancelTimer(id);
+    this.#cancelPresentation();
+    this.#presenter.destroy();
+    this.#app?.destroy(true, { children: true });
+    this.#app = null;
   }
 }
