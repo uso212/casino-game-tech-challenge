@@ -40,6 +40,7 @@ describe("createInitialRoundState", () => {
       pendingReqId: null,
       quoteSequence: 0,
       pendingQuoteReqId: null,
+      quoteRefreshQueued: false,
       quote: null,
       activeRound: null,
       activePlaybackToken: null,
@@ -396,6 +397,7 @@ describe("roundReducer", () => {
       requestGeneration: 1,
     });
     expect(errState.phase).toBe("Idle");
+    expect(errState.quote).toBeNull();
     expect(errState.isSlow).toBe(false);
     expect(errState.lastError).toEqual({
       code: "QUOTE_EXPIRED",
@@ -404,6 +406,10 @@ describe("roundReducer", () => {
     expect(errEffects).toEqual([
       { type: "CANCEL_TIMER", id: "slow_hint" },
       { type: "CANCEL_TIMER", id: "mutation_deadline" },
+      {
+        type: "SEND_MESSAGE",
+        message: { reqId: "quote-0-0-1", type: "get_quote", bet: 1 },
+      },
     ]);
 
     const [discState, discEffects] = roundReducer(errState, {
@@ -561,7 +567,19 @@ describe("roundReducer", () => {
       expiresAt: "2026-01-01T00:00:00.000Z",
       nowMs: Date.parse("2026-01-01T00:00:01.000Z"),
     });
-    const [, secondEffects] = roundReducer(afterExpire, {
+    const firstMsg =
+      firstEffects[0]?.type === "SEND_MESSAGE" ? firstEffects[0].message : null;
+    const [afterFirstReply] = roundReducer(afterExpire, {
+      type: "QUOTE_RECEIVED",
+      reqId: firstMsg?.reqId ?? "",
+      quoteId: "q-2",
+      bet: 5,
+      multiplier: 1.96,
+      expiresAt: "2026-01-01T00:01:00.000Z",
+      betGeneration: 2,
+      connectionGeneration: 0,
+    });
+    const [, secondEffects] = roundReducer(afterFirstReply, {
       type: "QUOTE_CHANGED",
       quoteId: "q-other",
       bet: 5,
@@ -569,8 +587,6 @@ describe("roundReducer", () => {
       connectionGeneration: 0,
     });
 
-    const firstMsg =
-      firstEffects[0]?.type === "SEND_MESSAGE" ? firstEffects[0].message : null;
     const secondMsg =
       secondEffects[0]?.type === "SEND_MESSAGE"
         ? secondEffects[0].message
@@ -614,20 +630,12 @@ describe("roundReducer", () => {
       connectionGeneration: 0,
     });
     const req1 = e1[0]?.type === "SEND_MESSAGE" ? e1[0].message.reqId : "";
+    expect(s1.pendingQuoteReqId).toBe(req1);
 
-    const [s2, e2] = roundReducer(s1, {
-      type: "QUOTE_DEBOUNCED",
-      betGeneration: 1,
-      connectionGeneration: 0,
-    });
-    const req2 = e2[0]?.type === "SEND_MESSAGE" ? e2[0].message.reqId : "";
-    expect(req1).not.toBe(req2);
-    expect(s2.pendingQuoteReqId).toBe(req2);
-
-    // Out-of-order reply for req1 is fenced because pendingQuoteReqId is req2
-    const [fencedState, fencedEffects] = roundReducer(s2, {
+    // Out-of-order / mismatched reqId is fenced out
+    const [fencedState, fencedEffects] = roundReducer(s1, {
       type: "QUOTE_RECEIVED",
-      reqId: req1,
+      reqId: "quote-0-1-999",
       quoteId: "q-old",
       bet: 5,
       multiplier: 1.9,
@@ -635,13 +643,13 @@ describe("roundReducer", () => {
       betGeneration: 1,
       connectionGeneration: 0,
     });
-    expect(fencedState).toBe(s2);
+    expect(fencedState).toBe(s1);
     expect(fencedEffects).toEqual([]);
 
-    // Matching req2 updates quote and clears pendingQuoteReqId
-    const [quoted] = roundReducer(s2, {
+    // Matching req1 updates quote and clears pendingQuoteReqId
+    const [quoted] = roundReducer(s1, {
       type: "QUOTE_RECEIVED",
-      reqId: req2,
+      reqId: req1,
       quoteId: "q-new",
       bet: 5,
       multiplier: 1.95,
@@ -826,6 +834,180 @@ describe("roundReducer", () => {
       expect(nextState.quote).toBe(quote);
       expect(effects).toEqual([]);
     }
+  });
+
+  it("keeps strictly one get_quote in flight and fires queued refresh on reply or error", () => {
+    const [welcomed, welcomeEffects] = roundReducer(
+      createInitialRoundState({ bet: 5 }),
+      {
+        type: "WELCOME_RECEIVED",
+        reqId: "hello-0",
+        sessionId: "sess-1",
+        balance: 100,
+        openRound: null,
+        resumed: false,
+        connectionGeneration: 0,
+        requestGeneration: 0,
+      },
+    );
+    expect(welcomed.pendingQuoteReqId).toBe("quote-0-0-1");
+    expect(welcomed.quoteRefreshQueued).toBe(false);
+    expect(welcomeEffects).toEqual([
+      {
+        type: "SEND_MESSAGE",
+        message: { reqId: "quote-0-0-1", type: "get_quote", bet: 5 },
+      },
+    ]);
+
+    // QUOTE_CHANGED and QUOTE_DEBOUNCED while quote-0-0-1 is in flight must not emit a second get_quote
+    const [afterChanged, changedEffects] = roundReducer(welcomed, {
+      type: "QUOTE_CHANGED",
+      quoteId: "q-other",
+      bet: 5,
+      multiplier: 1.94,
+      connectionGeneration: 0,
+    });
+    expect(changedEffects).toEqual([]);
+    expect(afterChanged.pendingQuoteReqId).toBe("quote-0-0-1");
+    expect(afterChanged.quoteRefreshQueued).toBe(true);
+
+    const [afterDebounced, debouncedEffects] = roundReducer(afterChanged, {
+      type: "QUOTE_DEBOUNCED",
+      betGeneration: 0,
+      connectionGeneration: 0,
+    });
+    expect(debouncedEffects).toEqual([]);
+    expect(afterDebounced.pendingQuoteReqId).toBe("quote-0-0-1");
+    expect(afterDebounced.quoteRefreshQueued).toBe(true);
+
+    // First reply arrives -> queued refresh immediately fires quote-0-0-2
+    const [afterFirstReply, firstReplyEffects] = roundReducer(afterDebounced, {
+      type: "QUOTE_RECEIVED",
+      reqId: "quote-0-0-1",
+      quoteId: "q-1",
+      bet: 5,
+      multiplier: 1.95,
+      expiresAt: "2026-12-06T00:05:00.000Z",
+      betGeneration: 0,
+      connectionGeneration: 0,
+    });
+    expect(afterFirstReply.quote).toBeNull();
+    expect(afterFirstReply.quoteRefreshQueued).toBe(false);
+    expect(afterFirstReply.pendingQuoteReqId).toBe("quote-0-0-2");
+    expect(firstReplyEffects).toEqual([
+      {
+        type: "SEND_MESSAGE",
+        message: { reqId: "quote-0-0-2", type: "get_quote", bet: 5 },
+      },
+    ]);
+
+    // Queue again and verify quote- ERROR_RECEIVED also triggers queued refresh
+    const [queuedAgain] = roundReducer(afterFirstReply, {
+      type: "QUOTE_CHANGED",
+      quoteId: "q-other-2",
+      bet: 5,
+      multiplier: 1.93,
+      connectionGeneration: 0,
+    });
+    expect(queuedAgain.quoteRefreshQueued).toBe(true);
+
+    const [afterQuoteError, quoteErrorEffects] = roundReducer(queuedAgain, {
+      type: "ERROR_RECEIVED",
+      reqId: "quote-0-0-2",
+      code: "INTERNAL",
+      message: "Temporary quote error",
+      connectionGeneration: 0,
+      requestGeneration: 0,
+    });
+    expect(afterQuoteError.quote).toBeNull();
+    expect(afterQuoteError.quoteRefreshQueued).toBe(false);
+    expect(afterQuoteError.pendingQuoteReqId).toBe("quote-0-0-3");
+    expect(quoteErrorEffects).toEqual([
+      {
+        type: "SEND_MESSAGE",
+        message: { reqId: "quote-0-0-3", type: "get_quote", bet: 5 },
+      },
+    ]);
+
+    const [settledQuote, settledQuoteEffects] = roundReducer(afterQuoteError, {
+      type: "QUOTE_RECEIVED",
+      reqId: "quote-0-0-3",
+      quoteId: "q-3",
+      bet: 5,
+      multiplier: 1.93,
+      expiresAt: "2026-12-06T00:05:00.000Z",
+      betGeneration: 0,
+      connectionGeneration: 0,
+    });
+    expect(settledQuote.pendingQuoteReqId).toBeNull();
+    expect(settledQuote.quoteRefreshQueued).toBe(false);
+    expect(settledQuote.quote?.quoteId).toBe("q-3");
+    expect(settledQuoteEffects).toEqual([]);
+  });
+
+  it("invalidates quote and re-issues get_quote when place_round fails with QUOTE_EXPIRED", () => {
+    const requesting: RoundState = {
+      ...createInitialRoundState({ sessionId: "sess-1", bet: 5 }),
+      phase: "Requesting",
+      balance: 100,
+      requestGeneration: 1,
+      pendingReqId: "place-0-1",
+      quote: {
+        quoteId: "q-expired",
+        bet: 5,
+        multiplier: 1.95,
+        expiresAt: "2026-12-06T00:05:00.000Z",
+        betGeneration: 0,
+      },
+    };
+
+    const [afterError, errorEffects] = roundReducer(requesting, {
+      type: "ERROR_RECEIVED",
+      reqId: "place-0-1",
+      code: "QUOTE_EXPIRED",
+      message: "Quote expired",
+      connectionGeneration: 0,
+      requestGeneration: 1,
+    });
+    expect(afterError.phase).toBe("Idle");
+    expect(afterError.quote).toBeNull();
+    expect(afterError.pendingReqId).toBeNull();
+    expect(afterError.pendingQuoteReqId).toBe("quote-0-0-1");
+    expect(errorEffects).toEqual([
+      { type: "CANCEL_TIMER", id: "slow_hint" },
+      { type: "CANCEL_TIMER", id: "mutation_deadline" },
+      {
+        type: "SEND_MESSAGE",
+        message: { reqId: "quote-0-0-1", type: "get_quote", bet: 5 },
+      },
+    ]);
+
+    // FLIP_REQUESTED is rejected until the fresh quote arrives
+    const [rejectedFlip, rejectedEffects] = roundReducer(afterError, {
+      type: "FLIP_REQUESTED",
+      nowMs: Date.parse("2026-12-06T00:00:00.000Z"),
+    });
+    expect(rejectedFlip).toBe(afterError);
+    expect(rejectedEffects).toEqual([]);
+
+    // Fresh quote arrives -> FLIP_REQUESTED is now accepted
+    const [withFreshQuote] = roundReducer(afterError, {
+      type: "QUOTE_RECEIVED",
+      reqId: "quote-0-0-1",
+      quoteId: "q-fresh",
+      bet: 5,
+      multiplier: 1.92,
+      expiresAt: "2026-12-06T00:05:00.000Z",
+      betGeneration: 0,
+      connectionGeneration: 0,
+    });
+    expect(withFreshQuote.quote?.quoteId).toBe("q-fresh");
+
+    const [acceptedFlip] = roundReducer(withFreshQuote, {
+      type: "FLIP_REQUESTED",
+      nowMs: Date.parse("2026-12-06T00:00:00.000Z"),
+    });
+    expect(acceptedFlip.phase).toBe("Requesting");
   });
 });
 

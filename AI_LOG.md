@@ -91,3 +91,13 @@ Append-only log of AI proposals, dispositions (`kept` | `changed` | `rejected`),
 - **Why:** R1b returned `CHANGES_REQUESTED` for 5 major findings: impure module-level `quoteSequence` in `reducer.ts`, split/unfenced `get_quote` minting in `CompositionRoot`, incomplete `get_open_round` timeout/error recovery and missing `get_balance` refresh on `OPEN_ROUND_RECEIVED(null)`, stale `quote` surviving `WELCOME_RECEIVED` / `SOCKET_DISCONNECTED` / `TAKEOVER_REQUESTED`, and `place_round` `REQUEST_TIMEOUT` / `ROUND_OPEN` failing to escalate to `Recovering`.
 - **Verification:** Moved `quoteSequence`, `pendingQuoteReqId`, `QUOTE_DEBOUNCED`, `issueQuote`, `enterOpenRoundRecovery`, and `escalateToResume` into pure `roundReducer`; routed `quote_debounce` and `error` fencing through `CompositionRoot`; added unit and `CompositionRoot` integration tests; verified with `npm run verify`, `npm test`, and `npm run test:e2e`.
 - **Related D-##:** `D-10`
+
+## AI-10 Independent Review R1c Rejection and Single-Flight Quote / `QUOTE_EXPIRED` Fixes
+
+- **Tool:** Independent reviewer R1c
+- **Prompt/context:** Follow-up review of `c907a1a` on `feat/m1-vertical-slice`.
+- **Proposed:** Ship `c907a1a` with concurrent `get_quote` emission when `pendingQuoteReqId !== null`, `QUOTE_EXPIRED` on `place_round` leaving the rejected `quote` active in `Idle`, and `lastError` masking recovery/slow status in `HtmlCoinflipControls`.
+- **Disposition:** `rejected`
+- **Why:** R1c returned `CHANGES_REQUESTED` for 2 major bugs (duplicate in-flight `get_quote` requests and stale `quote` remaining flippable after `place_round` `QUOTE_EXPIRED`) and 1 minor UI status precedence issue.
+- **Verification:** Added `quoteRefreshQueued` single-flight gating to `RoundState` and `roundReducer`, invalidated `quote` and re-issued `get_quote` on `Requesting` `QUOTE_EXPIRED`, prioritized `isSlow`/`Recovering` status in `HtmlCoinflipControls`, added unit tests, and verified with `npm run verify` and `npm run test:e2e`.
+- **Related D-##:** `D-10`

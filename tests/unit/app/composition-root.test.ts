@@ -133,19 +133,18 @@ describe("CompositionRoot quote debouncing and fencing", () => {
     const debouncedReqId = quoteMsgsAfterDebounce[1]!.reqId as string;
     expect(debouncedReqId).toBe("quote-0-1-2");
 
-    // quote_changed arrives before debounced reply -> issues a newer get_quote
+    // quote_changed arrives before debounced reply -> queues refresh, keeping 1 get_quote in flight
     ws.receive({
       type: "quote_changed",
       quoteId: "q-other",
       bet: 5,
       multiplier: 1.94,
     });
-    const quoteMsgsAfterChanged = ws.sent.filter((m) => m.type === "get_quote");
-    expect(quoteMsgsAfterChanged).toHaveLength(3);
-    const latestReqId = quoteMsgsAfterChanged[2]!.reqId as string;
-    expect(latestReqId).toBe("quote-0-1-3");
+    expect(ws.sent.filter((m) => m.type === "get_quote")).toHaveLength(2);
+    expect(capturedStore!.getState().quoteRefreshQueued).toBe(true);
+    expect(capturedStore!.getState().pendingQuoteReqId).toBe(debouncedReqId);
 
-    // Out-of-order reply for quote-0-1-2 must be fenced out
+    // Reply for quote-0-1-2 triggers the queued refresh quote-0-1-3
     ws.receive({
       type: "quote",
       reqId: debouncedReqId,
@@ -154,6 +153,10 @@ describe("CompositionRoot quote debouncing and fencing", () => {
       multiplier: 1.9,
       expiresAt: "2026-12-06T00:05:00.000Z",
     });
+    const quoteMsgsAfterQueued = ws.sent.filter((m) => m.type === "get_quote");
+    expect(quoteMsgsAfterQueued).toHaveLength(3);
+    const latestReqId = quoteMsgsAfterQueued[2]!.reqId as string;
+    expect(latestReqId).toBe("quote-0-1-3");
     expect(capturedStore!.getState().quote).toBeNull();
     expect(capturedStore!.getState().pendingQuoteReqId).toBe(latestReqId);
 

@@ -21,6 +21,7 @@ function createInitialState(overrides: Partial<RoundState> = {}): RoundState {
     pendingReqId: null,
     quoteSequence: 0,
     pendingQuoteReqId: null,
+    quoteRefreshQueued: false,
     quote: null,
     activeRound: null,
     activePlaybackToken: null,

@@ -122,21 +122,22 @@ export class HtmlCoinflipControls {
       state.activeRound && state.phase !== "Presenting"
         ? `${state.activeRound.result} · Payout ${amount.format(state.activeRound.payout)}`
         : "—";
-    this.#status.textContent =
-      state.lastError?.message ??
-      (state.sessionReplaced
-        ? "Session opened in another tab."
-        : state.isSlow
-          ? "Waiting for the server…"
-          : state.balance === null || state.phase === "Recovering"
-            ? "Connecting…"
-            : state.phase === "Requesting"
-              ? "Placing round…"
-              : state.phase === "Acknowledging"
-                ? "Confirming payout…"
-                : state.repriceNotice
-                  ? `Applied multiplier ${amount.format(state.repriceNotice.to)}×`
-                  : "");
+    this.#status.textContent = state.sessionReplaced
+      ? "Session opened in another tab."
+      : state.isSlow
+        ? "Waiting for the server…"
+        : state.phase === "Recovering"
+          ? "Connecting…"
+          : (state.lastError?.message ??
+            (state.balance === null
+              ? "Connecting…"
+              : state.phase === "Requesting"
+                ? "Placing round…"
+                : state.phase === "Acknowledging"
+                  ? "Confirming payout…"
+                  : state.repriceNotice
+                    ? `Applied multiplier ${amount.format(state.repriceNotice.to)}×`
+                    : ""));
   }
 
   /** Removes input listeners. */

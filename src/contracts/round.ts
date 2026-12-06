@@ -71,6 +71,7 @@ export interface RoundState {
   readonly pendingReqId: string | null;
   readonly quoteSequence: number;
   readonly pendingQuoteReqId: string | null;
+  readonly quoteRefreshQueued: boolean;
   readonly quote: QuoteSnapshot | null;
   readonly activeRound: RoundDto | null;
   readonly activePlaybackToken: string | null;
