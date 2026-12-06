@@ -161,3 +161,13 @@ Append-only log of AI proposals, dispositions (`kept` | `changed` | `rejected`),
 - **Why:** R1i returned `CHANGES_REQUESTED` for 2 major bugs (automatic `hello` timeout / `SOCKET_DISCONNECTED` loops bypassing `MAX_ACK_RECOVERY_ATTEMPTS` while `ackRecoveryRoundId !== null`, and `QUOTE_RECEIVED` accepting mismatched-bet quotes) and 1 minor UI bug (`repriceNotice` omitting `from`).
 - **Verification:** Charged `ackRecoveryAttempts` in `nextAckRecoveryBudget` when `state.phase === "Acknowledging" || state.ackRecoveryRoundId !== null`, rejected mismatched `event.bet !== state.bet` in `QUOTE_RECEIVED` with `RETRY_QUOTE` recovery, echoed `bet: request.bet` in `smoke.spec.ts` and `coinflip.spec.ts`, formatted `repriceNotice` with both `from` and `to` in `HtmlCoinflipControls.ts`, added unit tests in `tests/unit/domain/reducer.test.ts`, and verified with `npm run verify` and `npm run test:e2e`.
 - **Related D-##:** `D-10`
+
+## AI-17 Independent Review R1j Rejection and Welcome-Fence / Uncorrelated-Requesting-Error Fixes
+
+- **Tool:** Independent reviewer R1j
+- **Prompt/context:** Follow-up review of `be1dea3` on `feat/m1-vertical-slice`.
+- **Proposed:** Ship `be1dea3` with `WELCOME_RECEIVED` only checking `connectionGeneration`, and `ERROR_RECEIVED` during `Requesting` with `reqId === undefined` treated as a confirmed `place_round` rejection.
+- **Disposition:** `rejected`
+- **Why:** R1j returned `CHANGES_REQUESTED` for 2 major bugs: (1) a delayed `WELCOME_RECEIVED` could bypass the manual Retry gate after `failAckRecovery` or clear `sessionReplaced` after `SESSION_REPLACED` because `WELCOME_RECEIVED` did not fence on `!state.sessionReplaced`, `requestGeneration`, and `state.pendingReqId?.startsWith("hello-") && event.reqId === state.pendingReqId`; and (2) an uncorrelated (`reqId === undefined`) `ERROR_RECEIVED` during `Requesting` was treated as a confirmed `place_round` rejection instead of escalating to `RESUME`.
+- **Verification:** Added the strict `WELCOME_RECEIVED` fence (`!state.sessionReplaced`, `connectionGeneration`, `requestGeneration`, and `pendingReqId.startsWith("hello-") && event.reqId === state.pendingReqId`) and routed `reqId === undefined` `ERROR_RECEIVED` during `Requesting` to `escalateToResume` in `src/domain/reducer.ts`; updated existing `WELCOME_RECEIVED` tests in `tests/unit/domain/reducer.test.ts` to open the socket first and added regression tests for both findings; verified with `npm run verify` and `npm run test:e2e`.
+- **Related D-##:** `D-10`

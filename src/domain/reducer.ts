@@ -297,7 +297,14 @@ export const roundReducer: RoundReducer = (
     }
 
     case "WELCOME_RECEIVED": {
-      if (event.connectionGeneration !== state.connectionGeneration) {
+      if (
+        state.sessionReplaced ||
+        event.connectionGeneration !== state.connectionGeneration ||
+        event.requestGeneration !== state.requestGeneration ||
+        state.pendingReqId === null ||
+        !state.pendingReqId.startsWith("hello-") ||
+        event.reqId !== state.pendingReqId
+      ) {
         return [state, []];
       }
       const baseState: RoundState = {
@@ -950,6 +957,10 @@ export const roundReducer: RoundReducer = (
         code: event.code,
         message: event.message,
       };
+
+      if (state.phase === "Requesting" && event.reqId === undefined) {
+        return escalateToResume(state, error);
+      }
 
       if (
         state.phase === "Acknowledging" ||

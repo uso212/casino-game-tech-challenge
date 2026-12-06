@@ -253,9 +253,12 @@ describe("roundReducer", () => {
   });
 
   it("resumes into Presenting when welcome includes an openRound", () => {
-    const initial = createInitialRoundState({ turbo: true });
+    const [opened] = roundReducer(createInitialRoundState({ turbo: true }), {
+      type: "SOCKET_OPENED",
+      connectionGeneration: 0,
+    });
     const openRound = makeRound();
-    const [nextState, effects] = roundReducer(initial, {
+    const [nextState, effects] = roundReducer(opened, {
       type: "WELCOME_RECEIVED",
       reqId: "hello-0",
       sessionId: "sess-1",
@@ -771,7 +774,12 @@ describe("roundReducer", () => {
       },
     };
 
-    const [welcomed, welcomeEffects] = roundReducer(staleQuoted, {
+    const [openedStale] = roundReducer(staleQuoted, {
+      type: "SOCKET_OPENED",
+      connectionGeneration: 1,
+    });
+
+    const [welcomed, welcomeEffects] = roundReducer(openedStale, {
       type: "WELCOME_RECEIVED",
       reqId: "hello-1",
       sessionId: "sess-1",
@@ -876,8 +884,12 @@ describe("roundReducer", () => {
   });
 
   it("keeps strictly one get_quote in flight and fires queued refresh on reply or error", () => {
+    const [opened] = roundReducer(createInitialRoundState({ bet: 5 }), {
+      type: "SOCKET_OPENED",
+      connectionGeneration: 0,
+    });
     const [welcomed, welcomeEffects] = roundReducer(
-      createInitialRoundState({ bet: 5 }),
+      opened,
       {
         type: "WELCOME_RECEIVED",
         reqId: "hello-0",
@@ -1404,8 +1416,12 @@ describe("roundReducer", () => {
       { type: "RESUME", sessionId: "sess-1", connectionGeneration: 1 },
     ]);
 
-    // Reconnects via WELCOME_RECEIVED(openRound: null) -> issues fresh quote
-    const [welcomed, welcomeEffects] = roundReducer(timedOut, {
+    // Reconnects via SOCKET_OPENED + WELCOME_RECEIVED(openRound: null) -> issues fresh quote
+    const [reopened] = roundReducer(timedOut, {
+      type: "SOCKET_OPENED",
+      connectionGeneration: 1,
+    });
+    const [welcomed, welcomeEffects] = roundReducer(reopened, {
       type: "WELCOME_RECEIVED",
       reqId: "hello-1",
       sessionId: "sess-1",
@@ -2072,6 +2088,135 @@ describe("roundReducer", () => {
           e.message.bet === 10,
       ),
     ).toBe(true);
+  });
+
+  it("fences delayed WELCOME_RECEIVED after ack recovery budget exhaustion and after SESSION_REPLACED", () => {
+    const exhaustedState: RoundState = {
+      ...createInitialRoundState({ sessionId: "sess-1", bet: 5 }),
+      phase: "Recovering",
+      connectionGeneration: 3,
+      requestGeneration: 4,
+      pendingReqId: null,
+      ackRecoveryRoundId: "round-1",
+      ackRecoveryAttempts: 3,
+      lastError: {
+        code: "INTERNAL",
+        message: "Unable to confirm round settlement. Retry to reconnect.",
+      },
+    };
+
+    const [afterExhaustedWelcome, exhaustedEffects] = roundReducer(
+      exhaustedState,
+      {
+        type: "WELCOME_RECEIVED",
+        reqId: "hello-3",
+        sessionId: "sess-1",
+        balance: 100,
+        openRound: null,
+        resumed: true,
+        connectionGeneration: 3,
+        requestGeneration: 4,
+      },
+    );
+    expect(afterExhaustedWelcome).toBe(exhaustedState);
+    expect(exhaustedEffects).toEqual([]);
+    expect(afterExhaustedWelcome.phase).toBe("Recovering");
+    expect(afterExhaustedWelcome.lastError?.message).toBe(
+      "Unable to confirm round settlement. Retry to reconnect.",
+    );
+
+    const [opened] = roundReducer(createInitialRoundState({ bet: 5 }), {
+      type: "SOCKET_OPENED",
+      connectionGeneration: 0,
+    });
+    const [replaced, replaceEffects] = roundReducer(opened, {
+      type: "SESSION_REPLACED",
+      connectionGeneration: 0,
+    });
+    expect(replaced.sessionReplaced).toBe(true);
+    expect(replaced.pendingReqId).toBeNull();
+    expect(replaceEffects.length).toBeGreaterThan(0);
+
+    const [afterReplacedWelcome, replacedEffects] = roundReducer(replaced, {
+      type: "WELCOME_RECEIVED",
+      reqId: "hello-0",
+      sessionId: "sess-1",
+      balance: 100,
+      openRound: null,
+      resumed: false,
+      connectionGeneration: 0,
+      requestGeneration: 0,
+    });
+    expect(afterReplacedWelcome).toBe(replaced);
+    expect(replacedEffects).toEqual([]);
+    expect(afterReplacedWelcome.sessionReplaced).toBe(true);
+  });
+
+  it("escalates uncorrelated ERROR_RECEIVED during Requesting to RESUME and ignores late round until fresh welcome", () => {
+    const requesting: RoundState = {
+      ...createInitialRoundState({ sessionId: "sess-1", bet: 5 }),
+      phase: "Requesting",
+      balance: 100,
+      connectionGeneration: 0,
+      requestGeneration: 0,
+      pendingReqId: "round-0-0-1",
+      quote: {
+        quoteId: "q-1",
+        bet: 5,
+        multiplier: 1.95,
+        expiresAt: "2030-01-01T00:00:00.000Z",
+        betGeneration: 0,
+      },
+      submittedQuoteMultiplier: 1.95,
+    };
+
+    const [escalated, escEffects] = roundReducer(requesting, {
+      type: "ERROR_RECEIVED",
+      code: "INTERNAL",
+      message: "Socket error",
+      connectionGeneration: 0,
+      requestGeneration: 0,
+    });
+    expect(escalated.phase).toBe("Recovering");
+    expect(escalated.connectionGeneration).toBe(1);
+    expect(escalated.requestGeneration).toBe(1);
+    expect(escalated.quote).toBeNull();
+    expect(escalated.pendingReqId).toBeNull();
+    expect(escEffects).toContainEqual({
+      type: "RESUME",
+      sessionId: "sess-1",
+      connectionGeneration: 1,
+    });
+
+    const [afterLateRound, lateEffects] = roundReducer(escalated, {
+      type: "ROUND_RECEIVED",
+      reqId: "round-0-0-1",
+      round: makeRound({ id: "round-1" }),
+      balance: 95,
+      connectionGeneration: 0,
+      requestGeneration: 0,
+    });
+    expect(afterLateRound).toBe(escalated);
+    expect(lateEffects).toEqual([]);
+    expect(afterLateRound.phase).toBe("Recovering");
+
+    const [reopened] = roundReducer(afterLateRound, {
+      type: "SOCKET_OPENED",
+      connectionGeneration: 1,
+    });
+    const [welcomed] = roundReducer(reopened, {
+      type: "WELCOME_RECEIVED",
+      reqId: "hello-1",
+      sessionId: "sess-1",
+      balance: 95,
+      openRound: makeRound({ id: "round-1" }),
+      resumed: true,
+      connectionGeneration: 1,
+      requestGeneration: 1,
+    });
+    expect(welcomed.phase).toBe("Presenting");
+    expect(welcomed.balance).toBe(95);
+    expect(welcomed.activeRound?.id).toBe("round-1");
   });
 });
 
