@@ -121,3 +121,13 @@ Append-only log of AI proposals, dispositions (`kept` | `changed` | `rejected`),
 - **Why:** R1e returned `CHANGES_REQUESTED` for 2 major bugs (extra `quote_debounce` / non-drained `pendingQuoteReqId` wedging post-ack `get_quote`, and unfenced recovery `balance` replies overwriting newer `ACKED_RECEIVED` balances) and 1 minor bug (unparseable `quote.expiresAt` triggering a zero-delay expiry loop).
 - **Verification:** Cancelled `quote_debounce` on stale-bet `QUOTE_RECEIVED` drain, guarded `QUOTE_DEBOUNCED` when an active current-bet quote exists, drained matching `pendingQuoteReqId` in active phases (`reducer.ts`), fenced `balance` replies by `requestGeneration` in `CompositionRoot.ts`, required `Number.isFinite(Date.parse(raw.expiresAt))` in `validators.ts`, added unit tests in `reducer.test.ts`, `composition-root.test.ts`, and `validators.test.ts`, and verified with `npm run verify` and `npm run test:e2e`.
 - **Related D-##:** `D-10`
+
+## AI-13 Independent Review R1f Rejection and Quote-Deadline / Ack-Recovery-Budget Fixes
+
+- **Tool:** Independent reviewer R1f
+- **Prompt/context:** Follow-up review of `c88d8f5` on `feat/m1-vertical-slice`.
+- **Proposed:** Ship `c88d8f5` with unbounded `get_quote` requests (no deadline timer or `reqId`-less error cleanup) and unbounded `ack_round` recovery retries when `ack_round` repeatedly fails with `INTERNAL` and `get_open_round` returns the same open round.
+- **Disposition:** `rejected`
+- **Why:** R1f returned `CHANGES_REQUESTED` for 2 major bugs: (1) a dropped/malformed `get_quote` or `reqId`-less `ERROR_RECEIVED` in `Idle`/`Settled` could leave `pendingQuoteReqId` held indefinitely, and (2) recurring `ack_round` `INTERNAL` errors with fresh `OPEN_ROUND_RECEIVED(round)` snapshots could loop recovery indefinitely without a per-round retry budget or manual retry escape hatch.
+- **Verification:** Added `quote_deadline` (8000ms) timer and `QUOTE_TIMEOUT` escalation to `RESUME`, cleared `pendingQuoteReqId` and cancelled `quote_deadline` on `reqId`-less `ERROR_RECEIVED` in `Idle`/`Settled`, added `MAX_ACK_RECOVERY_ATTEMPTS = 3` per `ackRecoveryRoundId` with manual `Retry` (`TAKEOVER_REQUESTED`) in `HtmlCoinflipControls`, added unit/fake-clock tests in `reducer.test.ts` and `composition-root.test.ts`, and verified with `npm run verify` and `npm run test:e2e`.
+- **Related D-##:** `D-10`

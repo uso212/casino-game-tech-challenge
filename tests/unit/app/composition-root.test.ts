@@ -310,4 +310,97 @@ describe("CompositionRoot quote debouncing and fencing", () => {
     await startPromise;
     root.destroy();
   });
+
+  it("escalates dropped get_quote after 8000ms quote_deadline and recovers on reconnect + bet change", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("WebSocket", FakeWebSocket);
+    vi.stubGlobal("window", {
+      location: { href: "https://game.test/?userId=alice" },
+      sessionStorage: createStorageStub(),
+      devicePixelRatio: 1,
+      setTimeout: globalThis.setTimeout.bind(globalThis),
+      clearTimeout: globalThis.clearTimeout.bind(globalThis),
+    });
+
+    const { CompositionRoot } =
+      await import("../../../src/app/CompositionRoot.ts");
+    const stageElement = { appendChild: vi.fn() } as unknown as HTMLElement;
+    const coinStageElement = {} as HTMLElement;
+    const root = new CompositionRoot({ stageElement, coinStageElement });
+    const startPromise = root.start();
+
+    const ws1 = FakeWebSocket.instances[0]!;
+    ws1.dispatchEvent(new Event("open"));
+    const hello1 = ws1.sent.find((m) => m.type === "hello")!;
+    ws1.receive({
+      type: "welcome",
+      reqId: hello1.reqId,
+      sessionId: "sess-qt",
+      gameId: "coinflip",
+      userId: "alice",
+      balance: 100,
+      openRound: null,
+      resumed: false,
+    });
+
+    const droppedQuote = ws1.sent.find((m) => m.type === "get_quote")!;
+    expect(capturedStore!.getState().pendingQuoteReqId).toBe(
+      droppedQuote.reqId,
+    );
+
+    // Advance 8000ms -> quote_deadline fires -> escalates to Recovering + reconnect_backoff
+    await vi.advanceTimersByTimeAsync(8000);
+    expect(capturedStore!.getState().phase).toBe("Recovering");
+    expect(capturedStore!.getState().connectionGeneration).toBe(1);
+    expect(capturedStore!.getState().pendingQuoteReqId).toBeNull();
+    expect(capturedStore!.getState().lastError).toEqual({
+      code: "INTERNAL",
+      message: "Quote timed out",
+    });
+
+    // Advance reconnect backoff (1000ms) -> opens second WebSocket
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(FakeWebSocket.instances).toHaveLength(2);
+    const ws2 = FakeWebSocket.instances[1]!;
+    ws2.dispatchEvent(new Event("open"));
+    const hello2 = ws2.sent.find((m) => m.type === "hello")!;
+    ws2.receive({
+      type: "welcome",
+      reqId: hello2.reqId,
+      sessionId: "sess-qt",
+      gameId: "coinflip",
+      userId: "alice",
+      balance: 100,
+      openRound: null,
+      resumed: true,
+    });
+
+    // Bet change after reconnect resolves cleanly with fresh quote
+    capturedStore!.dispatch({ type: "SET_BET", bet: 5 });
+    await vi.advanceTimersByTimeAsync(150);
+    const qInitial = ws2.sent.filter((m) => m.type === "get_quote").at(0)!;
+    ws2.receive({
+      type: "quote",
+      reqId: qInitial.reqId,
+      quoteId: "q-old",
+      bet: 1,
+      multiplier: 1.95,
+      expiresAt: "2026-12-06T00:05:00.000Z",
+    });
+    const qNew = ws2.sent.filter((m) => m.type === "get_quote").at(-1)!;
+    expect(qNew.bet).toBe(5);
+    ws2.receive({
+      type: "quote",
+      reqId: qNew.reqId,
+      quoteId: "q-new",
+      bet: 5,
+      multiplier: 1.95,
+      expiresAt: "2026-12-06T00:05:00.000Z",
+    });
+    expect(capturedStore!.getState().quote?.quoteId).toBe("q-new");
+    expect(capturedStore!.getState().pendingQuoteReqId).toBeNull();
+
+    await startPromise;
+    root.destroy();
+  });
 });

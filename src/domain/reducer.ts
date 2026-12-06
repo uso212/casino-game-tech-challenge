@@ -12,6 +12,7 @@ const CLIENT_VERSION = "0.1.0";
 const QUOTE_DEBOUNCE_MS = 150;
 const SLOW_HINT_MS = 2500;
 const MUTATION_DEADLINE_MS = 8000;
+const MAX_ACK_RECOVERY_ATTEMPTS = 3;
 
 /** Options for creating the initial `RoundState`. */
 export interface InitialRoundStateOptions {
@@ -45,19 +46,21 @@ export function createInitialRoundState(
     resumed: false,
     sessionReplaced: false,
     isSlow: false,
+    ackRecoveryRoundId: null,
+    ackRecoveryAttempts: 0,
     repriceNotice: null,
     lastError: null,
   };
 }
 
-function issueQuote(state: RoundState): readonly [RoundState, Effect | null] {
+function issueQuote(state: RoundState): readonly [RoundState, readonly Effect[]] {
   if (state.pendingQuoteReqId !== null) {
     return [
       {
         ...state,
         quoteRefreshQueued: true,
       },
-      null,
+      [],
     ];
   }
   const nextSeq = state.quoteSequence + 1;
@@ -69,14 +72,74 @@ function issueQuote(state: RoundState): readonly [RoundState, Effect | null] {
       pendingQuoteReqId: reqId,
       quoteRefreshQueued: false,
     },
+    [
+      {
+        type: "SEND_MESSAGE",
+        message: {
+          reqId,
+          type: "get_quote",
+          bet: state.bet,
+        },
+      },
+      {
+        type: "START_TIMER",
+        id: "quote_deadline",
+        delayMs: MUTATION_DEADLINE_MS,
+      },
+    ],
+  ];
+}
+
+function nextAckRecoveryBudget(state: RoundState): {
+  readonly roundId: string | null;
+  readonly attempts: number;
+  readonly exceeded: boolean;
+} {
+  if (state.phase !== "Acknowledging") {
+    return {
+      roundId: state.ackRecoveryRoundId,
+      attempts: state.ackRecoveryAttempts,
+      exceeded: false,
+    };
+  }
+  const roundId = state.activeRound?.id ?? null;
+  const attempts =
+    state.ackRecoveryRoundId === roundId ? state.ackRecoveryAttempts + 1 : 1;
+  return {
+    roundId,
+    attempts,
+    exceeded: attempts > MAX_ACK_RECOVERY_ATTEMPTS,
+  };
+}
+
+function failAckRecovery(
+  state: RoundState,
+  roundId: string | null,
+  attempts: number,
+): readonly [RoundState, readonly Effect[]] {
+  return [
     {
-      type: "SEND_MESSAGE",
-      message: {
-        reqId,
-        type: "get_quote",
-        bet: state.bet,
+      ...state,
+      phase: "Recovering",
+      requestGeneration: state.requestGeneration + 1,
+      pendingReqId: null,
+      pendingQuoteReqId: null,
+      quoteRefreshQueued: false,
+      quote: null,
+      isSlow: false,
+      ackRecoveryRoundId: roundId,
+      ackRecoveryAttempts: attempts,
+      lastError: {
+        code: "INTERNAL",
+        message: "Unable to confirm round settlement. Retry to reconnect.",
       },
     },
+    [
+      { type: "CANCEL_TIMER", id: "slow_hint" },
+      { type: "CANCEL_TIMER", id: "mutation_deadline" },
+      { type: "CANCEL_TIMER", id: "quote_debounce" },
+      { type: "CANCEL_TIMER", id: "quote_deadline" },
+    ],
   ];
 }
 
@@ -84,6 +147,10 @@ function enterOpenRoundRecovery(
   state: RoundState,
   error: { readonly code: ProtocolErrorCode; readonly message: string },
 ): readonly [RoundState, readonly Effect[]] {
+  const ackBudget = nextAckRecoveryBudget(state);
+  if (ackBudget.exceeded) {
+    return failAckRecovery(state, ackBudget.roundId, ackBudget.attempts);
+  }
   const nextReqGen = state.requestGeneration + 1;
   const reqId = `open-${state.connectionGeneration}-${nextReqGen}`;
   return [
@@ -96,12 +163,15 @@ function enterOpenRoundRecovery(
       quoteRefreshQueued: false,
       quote: null,
       isSlow: false,
+      ackRecoveryRoundId: ackBudget.roundId,
+      ackRecoveryAttempts: ackBudget.attempts,
       lastError: error,
     },
     [
       { type: "CANCEL_TIMER", id: "slow_hint" },
       { type: "CANCEL_TIMER", id: "mutation_deadline" },
       { type: "CANCEL_TIMER", id: "quote_debounce" },
+      { type: "CANCEL_TIMER", id: "quote_deadline" },
       {
         type: "SEND_MESSAGE",
         message: {
@@ -123,6 +193,10 @@ function escalateToResume(
   state: RoundState,
   error: { readonly code: ProtocolErrorCode; readonly message: string },
 ): readonly [RoundState, readonly Effect[]] {
+  const ackBudget = nextAckRecoveryBudget(state);
+  if (ackBudget.exceeded) {
+    return failAckRecovery(state, ackBudget.roundId, ackBudget.attempts);
+  }
   const nextConnGen = state.connectionGeneration + 1;
   const nextReqGen = state.requestGeneration + 1;
   const resumeEffects: Effect[] = state.sessionReplaced
@@ -145,12 +219,15 @@ function escalateToResume(
       quoteRefreshQueued: false,
       quote: null,
       isSlow: false,
+      ackRecoveryRoundId: ackBudget.roundId,
+      ackRecoveryAttempts: ackBudget.attempts,
       lastError: error,
     },
     [
       { type: "CANCEL_TIMER", id: "slow_hint" },
       { type: "CANCEL_TIMER", id: "mutation_deadline" },
       { type: "CANCEL_TIMER", id: "quote_debounce" },
+      { type: "CANCEL_TIMER", id: "quote_deadline" },
       ...resumeEffects,
     ],
   ];
@@ -226,6 +303,7 @@ export const roundReducer: RoundReducer = (
             activePlaybackToken: playbackToken,
           },
           [
+            { type: "CANCEL_TIMER", id: "quote_deadline" },
             {
               type: "START_PRESENTATION",
               round: event.openRound,
@@ -236,13 +314,18 @@ export const roundReducer: RoundReducer = (
         ];
       }
 
-      const [nextState, quoteEffect] = issueQuote({
+      const [nextState, quoteEffects] = issueQuote({
         ...baseState,
         phase: "Idle",
         activeRound: null,
         activePlaybackToken: null,
+        ackRecoveryRoundId: null,
+        ackRecoveryAttempts: 0,
       });
-      return [nextState, quoteEffect ? [quoteEffect] : []];
+      return [
+        nextState,
+        [{ type: "CANCEL_TIMER", id: "quote_deadline" }, ...quoteEffects],
+      ];
     }
 
     case "OPEN_ROUND_RECEIVED": {
@@ -288,7 +371,7 @@ export const roundReducer: RoundReducer = (
           ],
         ];
       }
-      const [nextState, quoteEffect] = issueQuote({
+      const [nextState, quoteEffects] = issueQuote({
         ...state,
         phase: "Idle",
         activeRound: null,
@@ -299,12 +382,14 @@ export const roundReducer: RoundReducer = (
         quote: null,
         pendingQuoteReqId: null,
         quoteRefreshQueued: false,
+        ackRecoveryRoundId: null,
+        ackRecoveryAttempts: 0,
       });
       return [
         nextState,
         [
           ...cancelTimers,
-          ...(quoteEffect ? [quoteEffect] : []),
+          ...quoteEffects,
           {
             type: "SEND_MESSAGE",
             message: {
@@ -373,8 +458,8 @@ export const roundReducer: RoundReducer = (
       ) {
         return [state, []];
       }
-      const [nextState, quoteEffect] = issueQuote(state);
-      return [nextState, quoteEffect ? [quoteEffect] : []];
+      const [nextState, quoteEffects] = issueQuote(state);
+      return [nextState, quoteEffects];
     }
 
     case "QUOTE_RECEIVED": {
@@ -391,7 +476,7 @@ export const roundReducer: RoundReducer = (
             ...state,
             pendingQuoteReqId: null,
           },
-          [],
+          [{ type: "CANCEL_TIMER", id: "quote_deadline" }],
         ];
       }
       if (event.betGeneration !== state.betGeneration) {
@@ -406,29 +491,26 @@ export const roundReducer: RoundReducer = (
           state.balance !== null &&
           !state.sessionReplaced
         ) {
-          const [nextState, quoteEffect] = issueQuote(drainedState);
+          const [nextState, quoteEffects] = issueQuote(drainedState);
           return [
             nextState,
-            [
-              { type: "CANCEL_TIMER", id: "quote_debounce" },
-              ...(quoteEffect ? [quoteEffect] : []),
-            ],
+            [{ type: "CANCEL_TIMER", id: "quote_debounce" }, ...quoteEffects],
           ];
         }
-        return [drainedState, []];
+        return [drainedState, [{ type: "CANCEL_TIMER", id: "quote_deadline" }]];
       }
       if (
         state.quoteRefreshQueued &&
         state.balance !== null &&
         !state.sessionReplaced
       ) {
-        const [nextState, quoteEffect] = issueQuote({
+        const [nextState, quoteEffects] = issueQuote({
           ...state,
           pendingQuoteReqId: null,
           quoteRefreshQueued: false,
           quote: null,
         });
-        return [nextState, quoteEffect ? [quoteEffect] : []];
+        return [nextState, quoteEffects];
       }
       return [
         {
@@ -443,8 +525,22 @@ export const roundReducer: RoundReducer = (
             betGeneration: event.betGeneration,
           },
         },
-        [],
+        [{ type: "CANCEL_TIMER", id: "quote_deadline" }],
       ];
+    }
+
+    case "QUOTE_TIMEOUT": {
+      if (
+        event.connectionGeneration !== state.connectionGeneration ||
+        state.pendingQuoteReqId === null ||
+        event.reqId !== state.pendingQuoteReqId
+      ) {
+        return [state, []];
+      }
+      return escalateToResume(state, {
+        code: "INTERNAL",
+        message: "Quote timed out",
+      });
     }
 
     case "QUOTE_EXPIRED": {
@@ -460,8 +556,7 @@ export const roundReducer: RoundReducer = (
         quote: null,
       };
       if (state.phase === "Idle" || state.phase === "Settled") {
-        const [nextState, quoteEffect] = issueQuote(nextBase);
-        return [nextState, quoteEffect ? [quoteEffect] : []];
+        return issueQuote(nextBase);
       }
       return [nextBase, []];
     }
@@ -665,19 +760,21 @@ export const roundReducer: RoundReducer = (
         pendingReqId: null,
         quote: null,
         isSlow: false,
+        ackRecoveryRoundId: null,
+        ackRecoveryAttempts: 0,
         activeRound: {
           ...state.activeRound,
           state: "acked",
         },
       };
-      const [settledState, quoteEffect] = issueQuote(settledBaseState);
+      const [settledState, quoteEffects] = issueQuote(settledBaseState);
 
       return [
         settledState,
         [
           { type: "CANCEL_TIMER", id: "slow_hint" },
           { type: "CANCEL_TIMER", id: "mutation_deadline" },
-          ...(quoteEffect ? [quoteEffect] : []),
+          ...quoteEffects,
         ],
       ];
     }
@@ -715,11 +812,10 @@ export const roundReducer: RoundReducer = (
         ];
       }
       if (event.bet === state.bet) {
-        const [nextState, quoteEffect] = issueQuote({
+        return issueQuote({
           ...state,
           quote: null,
         });
-        return [nextState, quoteEffect ? [quoteEffect] : []];
       }
       return [state, []];
     }
@@ -744,14 +840,13 @@ export const roundReducer: RoundReducer = (
           state.balance !== null &&
           !state.sessionReplaced
         ) {
-          const [nextState, quoteEffect] = issueQuote({
+          return issueQuote({
             ...state,
             pendingQuoteReqId: null,
             quoteRefreshQueued: false,
             quote: null,
             lastError: errorInfo,
           });
-          return [nextState, quoteEffect ? [quoteEffect] : []];
         }
         return [
           {
@@ -760,7 +855,7 @@ export const roundReducer: RoundReducer = (
             quoteRefreshQueued: false,
             lastError: errorInfo,
           },
-          [],
+          [{ type: "CANCEL_TIMER", id: "quote_deadline" }],
         ];
       }
 
@@ -795,6 +890,23 @@ export const roundReducer: RoundReducer = (
         return escalateToResume(state, error);
       }
 
+      if (
+        event.reqId === undefined &&
+        (state.phase === "Idle" || state.phase === "Settled") &&
+        state.pendingQuoteReqId !== null
+      ) {
+        return [
+          {
+            ...state,
+            pendingQuoteReqId: null,
+            quoteRefreshQueued: false,
+            quote: event.code === "QUOTE_EXPIRED" ? null : state.quote,
+            lastError: error,
+          },
+          [{ type: "CANCEL_TIMER", id: "quote_deadline" }],
+        ];
+      }
+
       const nextPhase =
         state.phase === "Requesting"
           ? state.activeRound?.state === "acked"
@@ -825,8 +937,8 @@ export const roundReducer: RoundReducer = (
         nextBaseState.balance !== null &&
         !nextBaseState.sessionReplaced
       ) {
-        const [nextState, quoteEffect] = issueQuote(nextBaseState);
-        return [nextState, quoteEffect ? [...effects, quoteEffect] : effects];
+        const [nextState, quoteEffects] = issueQuote(nextBaseState);
+        return [nextState, [...effects, ...quoteEffects]];
       }
 
       return [nextBaseState, effects];
@@ -872,6 +984,7 @@ export const roundReducer: RoundReducer = (
         { type: "CANCEL_TIMER", id: "slow_hint" },
         { type: "CANCEL_TIMER", id: "mutation_deadline" },
         { type: "CANCEL_TIMER", id: "quote_debounce" },
+        { type: "CANCEL_TIMER", id: "quote_deadline" },
       ];
 
       if (event.code === 4009 || state.sessionReplaced) {
@@ -891,6 +1004,11 @@ export const roundReducer: RoundReducer = (
         ];
       }
 
+      const ackBudget = nextAckRecoveryBudget(state);
+      if (ackBudget.exceeded) {
+        return failAckRecovery(state, ackBudget.roundId, ackBudget.attempts);
+      }
+
       const nextConnGen = state.connectionGeneration + 1;
       return [
         {
@@ -903,6 +1021,8 @@ export const roundReducer: RoundReducer = (
           quoteRefreshQueued: false,
           quote: null,
           isSlow: false,
+          ackRecoveryRoundId: ackBudget.roundId,
+          ackRecoveryAttempts: ackBudget.attempts,
         },
         [
           ...baseEffects,
@@ -948,10 +1068,13 @@ export const roundReducer: RoundReducer = (
           quoteRefreshQueued: false,
           quote: null,
           isSlow: false,
+          ackRecoveryRoundId: null,
+          ackRecoveryAttempts: 0,
           sessionReplaced: false,
           lastError: null,
         },
         [
+          { type: "CANCEL_TIMER", id: "quote_deadline" },
           {
             type: "TAKEOVER",
             sessionId: state.sessionId,

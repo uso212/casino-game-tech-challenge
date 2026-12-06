@@ -356,6 +356,14 @@ export class CompositionRoot {
             betGeneration: scheduledState.betGeneration,
           });
           break;
+        case "quote_deadline":
+          if (scheduledState.pendingQuoteReqId !== null)
+            this.#store.dispatch({
+              type: "QUOTE_TIMEOUT",
+              reqId: scheduledState.pendingQuoteReqId,
+              connectionGeneration,
+            });
+          break;
         case "heartbeat_ping":
           this.#send({
             type: "ping",

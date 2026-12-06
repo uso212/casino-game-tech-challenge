@@ -29,6 +29,8 @@ function createInitialState(overrides: Partial<RoundState> = {}): RoundState {
     resumed: false,
     sessionReplaced: false,
     isSlow: false,
+    ackRecoveryRoundId: null,
+    ackRecoveryAttempts: 0,
     repriceNotice: null,
     lastError: null,
     ...overrides,

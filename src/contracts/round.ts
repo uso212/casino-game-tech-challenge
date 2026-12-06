@@ -19,6 +19,7 @@ export type RoundTimerId =
   | "slow_hint"
   | "mutation_deadline"
   | "quote_debounce"
+  | "quote_deadline"
   | "quote_expiry"
   | "heartbeat_ping"
   | "heartbeat_pong"
@@ -79,6 +80,8 @@ export interface RoundState {
   readonly resumed: boolean;
   readonly sessionReplaced: boolean;
   readonly isSlow: boolean;
+  readonly ackRecoveryRoundId: string | null;
+  readonly ackRecoveryAttempts: number;
   readonly repriceNotice: RepriceNotice | null;
   readonly lastError: {
     readonly code: ProtocolErrorCode;
@@ -93,6 +96,11 @@ export type RoundEvent =
   | {
       readonly type: "QUOTE_DEBOUNCED";
       readonly betGeneration: number;
+      readonly connectionGeneration: number;
+    }
+  | {
+      readonly type: "QUOTE_TIMEOUT";
+      readonly reqId: string;
       readonly connectionGeneration: number;
     }
   /**

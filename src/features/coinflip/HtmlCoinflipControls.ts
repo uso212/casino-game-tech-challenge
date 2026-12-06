@@ -95,7 +95,14 @@ export class HtmlCoinflipControls {
       String(state.selectedPick === "tails"),
     );
     this.#turbo.checked = state.turbo;
-    this.#takeover.hidden = !state.sessionReplaced;
+    const showRetry =
+      state.phase === "Recovering" &&
+      state.pendingReqId === null &&
+      state.lastError !== null &&
+      !state.sessionReplaced;
+    this.#takeover.hidden = !state.sessionReplaced && !showRetry;
+    this.#takeover.disabled = false;
+    this.#takeover.textContent = showRetry ? "Retry" : "Use this tab";
     const busy =
       state.phase === "Requesting" ||
       state.phase === "Presenting" ||
@@ -127,7 +134,9 @@ export class HtmlCoinflipControls {
       : state.isSlow
         ? "Waiting for the server…"
         : state.phase === "Recovering"
-          ? "Connecting…"
+          ? showRetry
+            ? state.lastError.message
+            : "Connecting…"
           : (state.lastError?.message ??
             (state.balance === null
               ? "Connecting…"

@@ -48,6 +48,8 @@ describe("createInitialRoundState", () => {
       resumed: false,
       sessionReplaced: false,
       isSlow: false,
+      ackRecoveryRoundId: null,
+      ackRecoveryAttempts: 0,
       repriceNotice: null,
       lastError: null,
     });
@@ -95,6 +97,7 @@ describe("roundReducer", () => {
     expect(state.sessionId).toBe("sess-1");
     expect(state.balance).toBe(100);
     expect(effects).toEqual([
+      { type: "CANCEL_TIMER", id: "quote_deadline" },
       {
         type: "SEND_MESSAGE",
         message: {
@@ -103,10 +106,12 @@ describe("roundReducer", () => {
           bet: 1,
         },
       },
+      { type: "START_TIMER", id: "quote_deadline", delayMs: 8000 },
     ]);
 
+    const quoteMsg = effects.find((e) => e.type === "SEND_MESSAGE");
     const initialQuoteReqId =
-      effects[0]?.type === "SEND_MESSAGE" ? effects[0].message.reqId : "";
+      quoteMsg?.type === "SEND_MESSAGE" ? quoteMsg.message.reqId : "";
     [state] = roundReducer(state, {
       type: "QUOTE_RECEIVED",
       reqId: initialQuoteReqId,
@@ -238,6 +243,7 @@ describe("roundReducer", () => {
           bet: 5,
         },
       },
+      { type: "START_TIMER", id: "quote_deadline", delayMs: 8000 },
     ]);
   });
 
@@ -259,6 +265,7 @@ describe("roundReducer", () => {
     expect(nextState.resumed).toBe(true);
     expect(nextState.activeRound).toEqual(openRound);
     expect(effects).toEqual([
+      { type: "CANCEL_TIMER", id: "quote_deadline" },
       {
         type: "START_PRESENTATION",
         round: openRound,
@@ -424,6 +431,7 @@ describe("roundReducer", () => {
         type: "SEND_MESSAGE",
         message: { reqId: "quote-0-0-1", type: "get_quote", bet: 1 },
       },
+      { type: "START_TIMER", id: "quote_deadline", delayMs: 8000 },
     ]);
 
     const [discState, discEffects] = roundReducer(errState, {
@@ -441,6 +449,7 @@ describe("roundReducer", () => {
     expect(takeoverState.sessionReplaced).toBe(false);
     expect(takeoverState.connectionGeneration).toBe(1);
     expect(takeoverEffects).toEqual([
+      { type: "CANCEL_TIMER", id: "quote_deadline" },
       { type: "TAKEOVER", sessionId: "sess-1", connectionGeneration: 1 },
     ]);
   });
@@ -479,6 +488,7 @@ describe("roundReducer", () => {
       { type: "CANCEL_TIMER", id: "slow_hint" },
       { type: "CANCEL_TIMER", id: "mutation_deadline" },
       { type: "CANCEL_TIMER", id: "quote_debounce" },
+      { type: "CANCEL_TIMER", id: "quote_deadline" },
       {
         type: "SEND_MESSAGE",
         message: { reqId: "open-0-3", type: "get_open_round" },
@@ -506,6 +516,7 @@ describe("roundReducer", () => {
           bet: 1,
         },
       },
+      { type: "START_TIMER", id: "quote_deadline", delayMs: 8000 },
       {
         type: "SEND_MESSAGE",
         message: { reqId: "balance-0-3", type: "get_balance" },
@@ -544,6 +555,7 @@ describe("roundReducer", () => {
       { type: "CANCEL_TIMER", id: "slow_hint" },
       { type: "CANCEL_TIMER", id: "mutation_deadline" },
       { type: "CANCEL_TIMER", id: "quote_debounce" },
+      { type: "CANCEL_TIMER", id: "quote_deadline" },
       { type: "RESUME", sessionId: "sess-1", connectionGeneration: 1 },
     ]);
 
@@ -714,6 +726,7 @@ describe("roundReducer", () => {
       { type: "CANCEL_TIMER", id: "slow_hint" },
       { type: "CANCEL_TIMER", id: "mutation_deadline" },
       { type: "CANCEL_TIMER", id: "quote_debounce" },
+      { type: "CANCEL_TIMER", id: "quote_deadline" },
       { type: "RESUME", sessionId: "sess-1", connectionGeneration: 1 },
     ]);
 
@@ -732,6 +745,7 @@ describe("roundReducer", () => {
       { type: "CANCEL_TIMER", id: "slow_hint" },
       { type: "CANCEL_TIMER", id: "mutation_deadline" },
       { type: "CANCEL_TIMER", id: "quote_debounce" },
+      { type: "CANCEL_TIMER", id: "quote_deadline" },
       { type: "RESUME", sessionId: "sess-1", connectionGeneration: 1 },
     ]);
   });
@@ -763,7 +777,7 @@ describe("roundReducer", () => {
     expect(welcomed.phase).toBe("Idle");
     expect(welcomed.quote).toBeNull();
     expect(welcomed.pendingQuoteReqId).toMatch(/^quote-1-0-\d+$/);
-    expect(welcomeEffects[0]?.type).toBe("SEND_MESSAGE");
+    expect(welcomeEffects[1]?.type).toBe("SEND_MESSAGE");
 
     const nowMs = Date.parse("2026-12-06T00:00:00.000Z");
     const [blockedFlip, blockedEffects] = roundReducer(welcomed, {
@@ -794,6 +808,7 @@ describe("roundReducer", () => {
       { type: "CANCEL_TIMER", id: "slow_hint" },
       { type: "CANCEL_TIMER", id: "mutation_deadline" },
       { type: "CANCEL_TIMER", id: "quote_debounce" },
+      { type: "CANCEL_TIMER", id: "quote_deadline" },
       { type: "RESUME", sessionId: "sess-1", connectionGeneration: 1 },
     ]);
 
@@ -812,6 +827,7 @@ describe("roundReducer", () => {
       { type: "CANCEL_TIMER", id: "slow_hint" },
       { type: "CANCEL_TIMER", id: "mutation_deadline" },
       { type: "CANCEL_TIMER", id: "quote_debounce" },
+      { type: "CANCEL_TIMER", id: "quote_deadline" },
       {
         type: "SEND_MESSAGE",
         message: { reqId: "open-0-2", type: "get_open_round" },
@@ -867,10 +883,12 @@ describe("roundReducer", () => {
     expect(welcomed.pendingQuoteReqId).toBe("quote-0-0-1");
     expect(welcomed.quoteRefreshQueued).toBe(false);
     expect(welcomeEffects).toEqual([
+      { type: "CANCEL_TIMER", id: "quote_deadline" },
       {
         type: "SEND_MESSAGE",
         message: { reqId: "quote-0-0-1", type: "get_quote", bet: 5 },
       },
+      { type: "START_TIMER", id: "quote_deadline", delayMs: 8000 },
     ]);
 
     // QUOTE_CHANGED and QUOTE_DEBOUNCED while quote-0-0-1 is in flight must not emit a second get_quote
@@ -913,6 +931,7 @@ describe("roundReducer", () => {
         type: "SEND_MESSAGE",
         message: { reqId: "quote-0-0-2", type: "get_quote", bet: 5 },
       },
+      { type: "START_TIMER", id: "quote_deadline", delayMs: 8000 },
     ]);
 
     // Queue again and verify quote- ERROR_RECEIVED also triggers queued refresh
@@ -941,6 +960,7 @@ describe("roundReducer", () => {
         type: "SEND_MESSAGE",
         message: { reqId: "quote-0-0-3", type: "get_quote", bet: 5 },
       },
+      { type: "START_TIMER", id: "quote_deadline", delayMs: 8000 },
     ]);
 
     const [settledQuote, settledQuoteEffects] = roundReducer(afterQuoteError, {
@@ -956,7 +976,9 @@ describe("roundReducer", () => {
     expect(settledQuote.pendingQuoteReqId).toBeNull();
     expect(settledQuote.quoteRefreshQueued).toBe(false);
     expect(settledQuote.quote?.quoteId).toBe("q-3");
-    expect(settledQuoteEffects).toEqual([]);
+    expect(settledQuoteEffects).toEqual([
+      { type: "CANCEL_TIMER", id: "quote_deadline" },
+    ]);
   });
 
   it("invalidates quote and re-issues get_quote when place_round fails with QUOTE_EXPIRED", () => {
@@ -994,6 +1016,7 @@ describe("roundReducer", () => {
         type: "SEND_MESSAGE",
         message: { reqId: "quote-0-0-1", type: "get_quote", bet: 5 },
       },
+      { type: "START_TIMER", id: "quote_deadline", delayMs: 8000 },
     ]);
 
     // FLIP_REQUESTED is rejected until the fresh quote arrives
@@ -1074,6 +1097,7 @@ describe("roundReducer", () => {
         type: "SEND_MESSAGE",
         message: { reqId: "quote-0-1-2", type: "get_quote", bet: 5 },
       },
+      { type: "START_TIMER", id: "quote_deadline", delayMs: 8000 },
     ]);
 
     const [afterFreshReply] = roundReducer(afterStaleReply, {
@@ -1127,6 +1151,7 @@ describe("roundReducer", () => {
         type: "SEND_MESSAGE",
         message: { reqId: "quote-0-0-2", type: "get_quote", bet: 5 },
       },
+      { type: "START_TIMER", id: "quote_deadline", delayMs: 8000 },
     ]);
 
     const [blockedFlip, blockedEffects] = roundReducer(settled, {
@@ -1198,6 +1223,7 @@ describe("roundReducer", () => {
         type: "SEND_MESSAGE",
         message: { reqId: "quote-0-0-1", type: "get_quote", bet: 5 },
       },
+      { type: "START_TIMER", id: "quote_deadline", delayMs: 8000 },
     ]);
   });
 
@@ -1233,6 +1259,7 @@ describe("roundReducer", () => {
         type: "SEND_MESSAGE",
         message: { reqId: "quote-0-1-2", type: "get_quote", bet: 5 },
       },
+      { type: "START_TIMER", id: "quote_deadline", delayMs: 8000 },
     ]);
 
     // 3. Current-bet QUOTE_RECEIVED installs quote and clears pendingQuoteReqId
@@ -1321,8 +1348,233 @@ describe("roundReducer", () => {
       });
       expect(drained.pendingQuoteReqId).toBeNull();
       expect(drained.quote?.quoteId).toBe("q-current");
-      expect(drainEffects).toEqual([]);
+      expect(drainEffects).toEqual([
+        { type: "CANCEL_TIMER", id: "quote_deadline" },
+      ]);
     }
+  });
+
+  it("escalates QUOTE_TIMEOUT to RESUME and recovers on reconnect + bet change", () => {
+    const initial: RoundState = {
+      ...createInitialRoundState({ sessionId: "sess-1", bet: 1 }),
+      phase: "Idle",
+      balance: 100,
+      quoteSequence: 1,
+      pendingQuoteReqId: "quote-0-0-1",
+    };
+
+    // Stale reqId or wrong connectionGeneration is ignored
+    const [ignoredTimeout, ignoredEffects] = roundReducer(initial, {
+      type: "QUOTE_TIMEOUT",
+      reqId: "quote-0-0-999",
+      connectionGeneration: 0,
+    });
+    expect(ignoredTimeout).toBe(initial);
+    expect(ignoredEffects).toEqual([]);
+
+    // Matching QUOTE_TIMEOUT escalates to Recovering + RESUME and cancels quote_deadline
+    const [timedOut, timeoutEffects] = roundReducer(initial, {
+      type: "QUOTE_TIMEOUT",
+      reqId: "quote-0-0-1",
+      connectionGeneration: 0,
+    });
+    expect(timedOut.phase).toBe("Recovering");
+    expect(timedOut.connectionGeneration).toBe(1);
+    expect(timedOut.pendingQuoteReqId).toBeNull();
+    expect(timedOut.lastError).toEqual({
+      code: "INTERNAL",
+      message: "Quote timed out",
+    });
+    expect(timeoutEffects).toEqual([
+      { type: "CANCEL_TIMER", id: "slow_hint" },
+      { type: "CANCEL_TIMER", id: "mutation_deadline" },
+      { type: "CANCEL_TIMER", id: "quote_debounce" },
+      { type: "CANCEL_TIMER", id: "quote_deadline" },
+      { type: "RESUME", sessionId: "sess-1", connectionGeneration: 1 },
+    ]);
+
+    // Reconnects via WELCOME_RECEIVED(openRound: null) -> issues fresh quote
+    const [welcomed, welcomeEffects] = roundReducer(timedOut, {
+      type: "WELCOME_RECEIVED",
+      reqId: "hello-1",
+      sessionId: "sess-1",
+      balance: 100,
+      openRound: null,
+      resumed: true,
+      connectionGeneration: 1,
+      requestGeneration: 1,
+    });
+    expect(welcomed.phase).toBe("Idle");
+    expect(welcomed.pendingQuoteReqId).toBe("quote-1-0-2");
+    expect(welcomeEffects).toContainEqual({
+      type: "START_TIMER",
+      id: "quote_deadline",
+      delayMs: 8000,
+    });
+
+    // Bet change while quote is in flight drains old quote and resolves new quote
+    const [betChanged] = roundReducer(welcomed, { type: "SET_BET", bet: 5 });
+    const [debounced] = roundReducer(betChanged, {
+      type: "QUOTE_DEBOUNCED",
+      betGeneration: 1,
+      connectionGeneration: 1,
+    });
+    expect(debounced.quoteRefreshQueued).toBe(true);
+
+    const [drained, drainEffects] = roundReducer(debounced, {
+      type: "QUOTE_RECEIVED",
+      reqId: "quote-1-0-2",
+      quoteId: "q-old",
+      bet: 1,
+      multiplier: 1.95,
+      expiresAt: "2026-12-06T00:05:00.000Z",
+      betGeneration: 0,
+      connectionGeneration: 1,
+    });
+    expect(drained.pendingQuoteReqId).toBe("quote-1-1-3");
+    expect(drainEffects).toContainEqual({
+      type: "START_TIMER",
+      id: "quote_deadline",
+      delayMs: 8000,
+    });
+
+    const [quoted, quotedEffects] = roundReducer(drained, {
+      type: "QUOTE_RECEIVED",
+      reqId: "quote-1-1-3",
+      quoteId: "q-new",
+      bet: 5,
+      multiplier: 1.95,
+      expiresAt: "2026-12-06T00:05:00.000Z",
+      betGeneration: 1,
+      connectionGeneration: 1,
+    });
+    expect(quoted.pendingQuoteReqId).toBeNull();
+    expect(quoted.quote?.quoteId).toBe("q-new");
+    expect(quotedEffects).toEqual([
+      { type: "CANCEL_TIMER", id: "quote_deadline" },
+    ]);
+  });
+
+  it("clears pendingQuoteReqId and cancels quote_deadline on reqId-less ERROR_RECEIVED in Idle/Settled", () => {
+    const waitingQuote: RoundState = {
+      ...createInitialRoundState({ sessionId: "sess-1", bet: 5 }),
+      phase: "Idle",
+      balance: 100,
+      quoteSequence: 1,
+      pendingQuoteReqId: "quote-0-0-1",
+      quoteRefreshQueued: true,
+    };
+
+    const [afterErr, errEffects] = roundReducer(waitingQuote, {
+      type: "ERROR_RECEIVED",
+      code: "INTERNAL",
+      message: "Upstream quote failure",
+      connectionGeneration: 0,
+      requestGeneration: 0,
+    });
+    expect(afterErr.phase).toBe("Idle");
+    expect(afterErr.pendingQuoteReqId).toBeNull();
+    expect(afterErr.quoteRefreshQueued).toBe(false);
+    expect(afterErr.lastError).toEqual({
+      code: "INTERNAL",
+      message: "Upstream quote failure",
+    });
+    expect(errEffects).toEqual([{ type: "CANCEL_TIMER", id: "quote_deadline" }]);
+  });
+
+  it("bounds ack_round recovery attempts per round and requires manual TAKEOVER_REQUESTED after 3 failures", () => {
+    const round = makeRound({ id: "r-stuck", state: "presented" });
+    let state: RoundState = {
+      ...createInitialRoundState({ sessionId: "sess-1", bet: 5 }),
+      phase: "Acknowledging",
+      balance: 100,
+      requestGeneration: 2,
+      pendingReqId: "ack-0-2",
+      activeRound: round,
+    };
+
+    const emittedOpenRounds: string[] = [];
+
+    // Attempts 1..3: ack_round INTERNAL -> get_open_round -> OPEN_ROUND_RECEIVED(round) -> PRESENTATION_COMPLETE -> Acknowledging
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      let effects: readonly Effect[];
+      [state, effects] = roundReducer(state, {
+        type: "ERROR_RECEIVED",
+        reqId: state.pendingReqId!,
+        code: "INTERNAL",
+        message: "Ack failed",
+        connectionGeneration: state.connectionGeneration,
+        requestGeneration: state.requestGeneration,
+      });
+      expect(state.phase).toBe("Recovering");
+      expect(state.ackRecoveryRoundId).toBe("r-stuck");
+      expect(state.ackRecoveryAttempts).toBe(attempt);
+      const openMsg = effects.find(
+        (e) =>
+          e.type === "SEND_MESSAGE" && e.message.type === "get_open_round",
+      );
+      expect(openMsg).toBeDefined();
+      emittedOpenRounds.push(
+        openMsg?.type === "SEND_MESSAGE" ? openMsg.message.reqId : "",
+      );
+
+      [state] = roundReducer(state, {
+        type: "OPEN_ROUND_RECEIVED",
+        reqId: state.pendingReqId!,
+        round,
+        connectionGeneration: state.connectionGeneration,
+        requestGeneration: state.requestGeneration,
+      });
+      expect(state.phase).toBe("Presenting");
+
+      [state] = roundReducer(state, {
+        type: "PRESENTATION_COMPLETE",
+        roundId: "r-stuck",
+        playbackToken: state.activePlaybackToken!,
+      });
+      expect(state.phase).toBe("Acknowledging");
+    }
+
+    expect(emittedOpenRounds).toHaveLength(3);
+
+    // Attempt 4: budget exceeded -> stops in Recovering without get_open_round or RESUME
+    const [halted, haltedEffects] = roundReducer(state, {
+      type: "ERROR_RECEIVED",
+      reqId: state.pendingReqId!,
+      code: "INTERNAL",
+      message: "Ack failed",
+      connectionGeneration: state.connectionGeneration,
+      requestGeneration: state.requestGeneration,
+    });
+    expect(halted.phase).toBe("Recovering");
+    expect(halted.pendingReqId).toBeNull();
+    expect(halted.pendingQuoteReqId).toBeNull();
+    expect(halted.quoteRefreshQueued).toBe(false);
+    expect(halted.quote).toBeNull();
+    expect(halted.isSlow).toBe(false);
+    expect(halted.ackRecoveryRoundId).toBe("r-stuck");
+    expect(halted.ackRecoveryAttempts).toBe(4);
+    expect(halted.lastError).toEqual({
+      code: "INTERNAL",
+      message: "Unable to confirm round settlement. Retry to reconnect.",
+    });
+    expect(haltedEffects).toEqual([
+      { type: "CANCEL_TIMER", id: "slow_hint" },
+      { type: "CANCEL_TIMER", id: "mutation_deadline" },
+      { type: "CANCEL_TIMER", id: "quote_debounce" },
+      { type: "CANCEL_TIMER", id: "quote_deadline" },
+    ]);
+
+    // Manual retry via TAKEOVER_REQUESTED resets ack recovery budget and emits TAKEOVER
+    const [retried, retryEffects] = roundReducer(halted, {
+      type: "TAKEOVER_REQUESTED",
+    });
+    expect(retried.ackRecoveryRoundId).toBeNull();
+    expect(retried.ackRecoveryAttempts).toBe(0);
+    expect(retryEffects).toEqual([
+      { type: "CANCEL_TIMER", id: "quote_deadline" },
+      { type: "TAKEOVER", sessionId: "sess-1", connectionGeneration: 1 },
+    ]);
   });
 });
 
@@ -1359,7 +1611,9 @@ describe("createRoundStore", () => {
     expect(store.getState().balance).toBe(50);
     expect(observedEffects.map((e) => e.type)).toEqual([
       "SEND_MESSAGE",
+      "CANCEL_TIMER",
       "SEND_MESSAGE",
+      "START_TIMER",
     ]);
     expect(observedStates).toEqual(["Idle:none", "Idle:sess-store"]);
 
