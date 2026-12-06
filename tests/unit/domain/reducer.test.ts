@@ -81,6 +81,8 @@ describe("roundReducer", () => {
         type: "SEND_MESSAGE",
         message: { reqId: "hello-0", type: "hello", clientVersion: "0.1.0" },
       },
+      { type: "START_TIMER", id: "slow_hint", delayMs: 2500 },
+      { type: "START_TIMER", id: "mutation_deadline", delayMs: 8000 },
     ]);
 
     [state, effects] = roundReducer(state, {
@@ -97,6 +99,8 @@ describe("roundReducer", () => {
     expect(state.sessionId).toBe("sess-1");
     expect(state.balance).toBe(100);
     expect(effects).toEqual([
+      { type: "CANCEL_TIMER", id: "slow_hint" },
+      { type: "CANCEL_TIMER", id: "mutation_deadline" },
       { type: "CANCEL_TIMER", id: "quote_deadline" },
       {
         type: "SEND_MESSAGE",
@@ -265,6 +269,8 @@ describe("roundReducer", () => {
     expect(nextState.resumed).toBe(true);
     expect(nextState.activeRound).toEqual(openRound);
     expect(effects).toEqual([
+      { type: "CANCEL_TIMER", id: "slow_hint" },
+      { type: "CANCEL_TIMER", id: "mutation_deadline" },
       { type: "CANCEL_TIMER", id: "quote_deadline" },
       {
         type: "START_PRESENTATION",
@@ -777,7 +783,9 @@ describe("roundReducer", () => {
     expect(welcomed.phase).toBe("Idle");
     expect(welcomed.quote).toBeNull();
     expect(welcomed.pendingQuoteReqId).toMatch(/^quote-1-0-\d+$/);
-    expect(welcomeEffects[1]?.type).toBe("SEND_MESSAGE");
+    expect(
+      welcomeEffects.some((e) => e.type === "SEND_MESSAGE"),
+    ).toBe(true);
 
     const nowMs = Date.parse("2026-12-06T00:00:00.000Z");
     const [blockedFlip, blockedEffects] = roundReducer(welcomed, {
@@ -883,6 +891,8 @@ describe("roundReducer", () => {
     expect(welcomed.pendingQuoteReqId).toBe("quote-0-0-1");
     expect(welcomed.quoteRefreshQueued).toBe(false);
     expect(welcomeEffects).toEqual([
+      { type: "CANCEL_TIMER", id: "slow_hint" },
+      { type: "CANCEL_TIMER", id: "mutation_deadline" },
       { type: "CANCEL_TIMER", id: "quote_deadline" },
       {
         type: "SEND_MESSAGE",
@@ -1462,7 +1472,7 @@ describe("roundReducer", () => {
       balance: 100,
       quoteSequence: 1,
       pendingQuoteReqId: "quote-0-0-1",
-      quoteRefreshQueued: true,
+      quoteRefreshQueued: false,
     };
 
     const [afterErr, errEffects] = roundReducer(waitingQuote, {
@@ -1576,6 +1586,198 @@ describe("roundReducer", () => {
       { type: "TAKEOVER", sessionId: "sess-1", connectionGeneration: 1 },
     ]);
   });
+
+  it("suppresses automatic RESUME on SOCKET_DISCONNECTED after ack recovery budget exhaustion until TAKEOVER_REQUESTED", () => {
+    const exhausted: RoundState = {
+      ...createInitialRoundState({ sessionId: "sess-1", bet: 5 }),
+      phase: "Recovering",
+      balance: 95,
+      connectionGeneration: 0,
+      requestGeneration: 7,
+      ackRecoveryRoundId: "r-stuck",
+      ackRecoveryAttempts: 4,
+      lastError: {
+        code: "INTERNAL",
+        message: "Unable to confirm round settlement. Retry to reconnect.",
+      },
+    };
+
+    const [disconnected, disconnectEffects] = roundReducer(exhausted, {
+      type: "SOCKET_DISCONNECTED",
+      code: 1006,
+      reason: "drop",
+      connectionGeneration: 0,
+    });
+    expect(disconnected.phase).toBe("Recovering");
+    expect(disconnected.connectionGeneration).toBe(0);
+    expect(disconnected.pendingReqId).toBeNull();
+    expect(disconnected.pendingQuoteReqId).toBeNull();
+    expect(disconnected.quoteRefreshQueued).toBe(false);
+    expect(disconnected.quote).toBeNull();
+    expect(disconnected.isSlow).toBe(false);
+    expect(disconnected.ackRecoveryRoundId).toBe("r-stuck");
+    expect(disconnected.ackRecoveryAttempts).toBe(4);
+    expect(disconnected.lastError).toEqual({
+      code: "INTERNAL",
+      message: "Unable to confirm round settlement. Retry to reconnect.",
+    });
+    expect(disconnectEffects).toEqual([
+      { type: "CANCEL_TIMER", id: "slow_hint" },
+      { type: "CANCEL_TIMER", id: "mutation_deadline" },
+      { type: "CANCEL_TIMER", id: "quote_debounce" },
+      { type: "CANCEL_TIMER", id: "quote_deadline" },
+    ]);
+    expect(disconnectEffects.some((e) => e.type === "RESUME")).toBe(false);
+
+    const [retried, retryEffects] = roundReducer(disconnected, {
+      type: "TAKEOVER_REQUESTED",
+    });
+    expect(retried.phase).toBe("Recovering");
+    expect(retried.connectionGeneration).toBe(1);
+    expect(retried.ackRecoveryRoundId).toBeNull();
+    expect(retried.ackRecoveryAttempts).toBe(0);
+    expect(retried.lastError).toBeNull();
+    expect(retryEffects).toEqual([
+      { type: "CANCEL_TIMER", id: "quote_deadline" },
+      { type: "TAKEOVER", sessionId: "sess-1", connectionGeneration: 1 },
+    ]);
+  });
+
+  it("consumes quoteRefreshQueued when reqId-less ERROR_RECEIVED clears pendingQuoteReqId", () => {
+    const inFlight: RoundState = {
+      ...createInitialRoundState({ sessionId: "sess-1", bet: 1 }),
+      phase: "Idle",
+      balance: 100,
+      quoteSequence: 1,
+      pendingQuoteReqId: "quote-0-0-1",
+    };
+
+    const [betChanged] = roundReducer(inFlight, { type: "SET_BET", bet: 5 });
+    const [debounced, debounceEffects] = roundReducer(betChanged, {
+      type: "QUOTE_DEBOUNCED",
+      betGeneration: 1,
+      connectionGeneration: 0,
+    });
+    expect(debounced.quoteRefreshQueued).toBe(true);
+    expect(debounceEffects).toEqual([]);
+
+    const [afterErr, errEffects] = roundReducer(debounced, {
+      type: "ERROR_RECEIVED",
+      code: "INTERNAL",
+      message: "Quote failed",
+      connectionGeneration: 0,
+      requestGeneration: 0,
+    });
+    expect(afterErr.pendingQuoteReqId).toBe("quote-0-1-2");
+    expect(afterErr.quoteRefreshQueued).toBe(false);
+    expect(afterErr.lastError).toEqual({
+      code: "INTERNAL",
+      message: "Quote failed",
+    });
+    expect(errEffects).toEqual([
+      { type: "CANCEL_TIMER", id: "quote_deadline" },
+      {
+        type: "SEND_MESSAGE",
+        message: { reqId: "quote-0-1-2", type: "get_quote", bet: 5 },
+      },
+      { type: "START_TIMER", id: "quote_deadline", delayMs: 8000 },
+    ]);
+  });
+
+  it("gates QUOTE_CHANGED on completed handshake and emits only one get_quote after WELCOME_RECEIVED", () => {
+    const [opened, openEffects] = roundReducer(createInitialRoundState({ bet: 5 }), {
+      type: "SOCKET_OPENED",
+      connectionGeneration: 0,
+    });
+    expect(opened.pendingReqId).toBe("hello-0");
+    expect(openEffects).toEqual([
+      {
+        type: "SEND_MESSAGE",
+        message: { reqId: "hello-0", type: "hello", clientVersion: "0.1.0" },
+      },
+      { type: "START_TIMER", id: "slow_hint", delayMs: 2500 },
+      { type: "START_TIMER", id: "mutation_deadline", delayMs: 8000 },
+    ]);
+
+    const [afterQuoteChanged, quoteChangedEffects] = roundReducer(opened, {
+      type: "QUOTE_CHANGED",
+      quoteId: "q-early",
+      bet: 5,
+      multiplier: 1.95,
+      connectionGeneration: 0,
+    });
+    expect(afterQuoteChanged).toBe(opened);
+    expect(quoteChangedEffects).toEqual([]);
+
+    const [welcomed, welcomeEffects] = roundReducer(afterQuoteChanged, {
+      type: "WELCOME_RECEIVED",
+      reqId: "hello-0",
+      sessionId: "sess-1",
+      balance: 100,
+      openRound: null,
+      resumed: false,
+      connectionGeneration: 0,
+      requestGeneration: 0,
+    });
+    const quoteMessages = welcomeEffects.filter(
+      (e) => e.type === "SEND_MESSAGE" && e.message.type === "get_quote",
+    );
+    expect(quoteMessages).toHaveLength(1);
+    expect(welcomed.pendingQuoteReqId).toBe("quote-0-0-1");
+  });
+
+  it("bounds hello handshake with slow_hint and mutation_deadline and escalates REQUEST_TIMEOUT to RESUME", () => {
+    const reconnecting: RoundState = {
+      ...createInitialRoundState({ sessionId: "sess-1", bet: 5 }),
+      phase: "Recovering",
+      balance: 100,
+      connectionGeneration: 1,
+      requestGeneration: 2,
+    };
+
+    const [opened, openEffects] = roundReducer(reconnecting, {
+      type: "SOCKET_OPENED",
+      connectionGeneration: 1,
+    });
+    expect(opened.pendingReqId).toBe("hello-1");
+    expect(openEffects).toContainEqual({
+      type: "START_TIMER",
+      id: "slow_hint",
+      delayMs: 2500,
+    });
+    expect(openEffects).toContainEqual({
+      type: "START_TIMER",
+      id: "mutation_deadline",
+      delayMs: 8000,
+    });
+
+    const [slowState] = roundReducer(opened, {
+      type: "REQUEST_SLOW",
+      requestGeneration: 2,
+    });
+    expect(slowState.isSlow).toBe(true);
+
+    const [timedOut, timeoutEffects] = roundReducer(slowState, {
+      type: "REQUEST_TIMEOUT",
+      requestGeneration: 2,
+    });
+    expect(timedOut.phase).toBe("Recovering");
+    expect(timedOut.connectionGeneration).toBe(2);
+    expect(timedOut.pendingReqId).toBeNull();
+    expect(timedOut.isSlow).toBe(false);
+    expect(timeoutEffects).toEqual([
+      { type: "CANCEL_TIMER", id: "slow_hint" },
+      { type: "CANCEL_TIMER", id: "mutation_deadline" },
+      { type: "CANCEL_TIMER", id: "quote_debounce" },
+      { type: "CANCEL_TIMER", id: "quote_deadline" },
+      { type: "RESUME", sessionId: "sess-1", connectionGeneration: 2 },
+    ]);
+    expect(
+      timeoutEffects.some(
+        (e) => e.type === "SEND_MESSAGE" && e.message.type === "place_round",
+      ),
+    ).toBe(false);
+  });
 });
 
 describe("createRoundStore", () => {
@@ -1612,7 +1814,11 @@ describe("createRoundStore", () => {
     expect(observedEffects.map((e) => e.type)).toEqual([
       "SEND_MESSAGE",
       "CANCEL_TIMER",
+      "CANCEL_TIMER",
+      "CANCEL_TIMER",
       "SEND_MESSAGE",
+      "START_TIMER",
+      "START_TIMER",
       "START_TIMER",
     ]);
     expect(observedStates).toEqual(["Idle:none", "Idle:sess-store"]);
