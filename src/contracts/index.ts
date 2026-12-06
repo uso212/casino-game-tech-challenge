@@ -1,10 +1,13 @@
 export type {
   AudioPort,
   ClockPort,
+  ConnectionIntent,
   PresentationHandle,
   PresenterPort,
   PresentFlipOptions,
   SocketCloseInfo,
+  SocketConnectOptions,
+  SocketOpenInfo,
   SocketPort,
   Store,
   Unsubscribe,
