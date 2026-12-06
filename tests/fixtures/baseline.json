@@ -1,0 +1,27 @@
+{
+  "measuredAt": "2026-12-06T03:01:00Z",
+  "removedDependencies": [
+    "@pixi/3d",
+    "@esotericsoftware/spine-pixi-v8",
+    "pixi-filters",
+    "@pixi/devtools",
+    "@pixi/ui"
+  ],
+  "keptDependencies": ["pixi.js", "@pixi/sound", "gsap"],
+  "before": {
+    "jsFileCount": 31,
+    "totalRawKiB": 1630.01,
+    "totalGzKiB": 489.94,
+    "entryGzKiB": 114.81
+  },
+  "after": {
+    "jsFileCount": 16,
+    "totalRawKiB": 520.27,
+    "totalGzKiB": 154.31,
+    "entryGzKiB": 3.22
+  },
+  "savings": {
+    "totalGzKiB": 335.63,
+    "percentReduction": 68.5
+  }
+}
