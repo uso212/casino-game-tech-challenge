@@ -27,8 +27,11 @@ export class BrowserWebSocketPort implements SocketPort {
         import.meta.env.VITE_WS_URL ||
         DEFAULT_ENDPOINT,
     );
-    const userId = location.searchParams.get("userId");
-    if (userId) this.#url.searchParams.set("userId", userId);
+    const userId =
+      location.searchParams.get("userId") ||
+      this.#url.searchParams.get("userId") ||
+      "player-1";
+    this.#url.searchParams.set("userId", userId);
     this.#url.searchParams.delete("sessionId");
   }
 

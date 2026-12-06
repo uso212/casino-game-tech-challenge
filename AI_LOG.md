@@ -64,3 +64,12 @@ Append-only log of AI proposals, dispositions (`kept` | `changed` | `rejected`),
 - **Why:** The start helper refused Claude via `agy` (unknown model family), so Gemini 4 Hydrogen was used instead.
 - **Verification:** Worker launched and completed on Hydrogen.
 - **Related D-##:** `D-09`
+
+## AI-08 Independent Review R1 Rejection and Fixes on `feat/m1-vertical-slice`
+- **Tool:** Independent reviewer R1
+- **Prompt/context:** Review of M1 vertical slice (`f08ca0b`) on `feat/m1-vertical-slice`.
+- **Proposed:** Ship `f08ca0b` with unstubbed `smoke.spec.ts`, `Acknowledging` error/timeout paths left in `Acknowledging`, deterministic `quote-${connGen}-${betGen}` `reqId`s, active bet inputs during mutations, no default `userId`, `src/net/` path in `D-10`, and default-locale number formatting.
+- **Disposition:** `rejected`
+- **Why:** R1 returned `CHANGES_REQUESTED` for 1 blocker (`smoke.spec.ts` failing without a live mock server), 2 major bugs (`Acknowledging` wedge on error/timeout and colliding `get_quote` `reqId`s), and 4 minor issues (bet-input/debounce guards, missing default `userId`, stale `src/net/` path in `D-10`, and locale mismatch).
+- **Verification:** Updated `smoke.spec.ts`, `reducer.ts`, `CompositionRoot.ts`, `HtmlCoinflipControls.ts`, `BrowserWebSocketPort.ts`, `DECISIONS.md`, and unit tests; verified with `npm run verify` and standalone `npm run test:e2e`.
+- **Related D-##:** `D-10`

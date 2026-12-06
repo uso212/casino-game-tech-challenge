@@ -67,6 +67,7 @@ export class CompositionRoot {
   #controls: HtmlCoinflipControls | null = null;
   #unsubscribe: (() => void) | undefined;
   #scheduledQuote: QuoteSnapshot | null = null;
+  #quoteSequence = 0;
   #destroyed = false;
 
   constructor(options: CompositionRootOptions) {
@@ -343,12 +344,16 @@ export class CompositionRoot {
           break;
         case "quote_debounce":
           if (
+            state.balance !== null &&
+            !state.sessionReplaced &&
+            (state.phase === "Idle" || state.phase === "Settled") &&
             state.betGeneration === scheduledState.betGeneration &&
             state.bet > 0
           ) {
+            this.#quoteSequence += 1;
             this.#send({
               type: "get_quote",
-              reqId: `quote-${connectionGeneration}-${state.betGeneration}`,
+              reqId: `quote-${connectionGeneration}-${state.betGeneration}-${this.#quoteSequence}`,
               bet: state.bet,
             });
           }

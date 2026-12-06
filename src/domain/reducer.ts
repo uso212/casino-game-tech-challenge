@@ -46,11 +46,14 @@ export function createInitialRoundState(
   };
 }
 
+let quoteSequence = 0;
+
 function makeQuoteEffect(state: RoundState): Effect {
+  quoteSequence += 1;
   return {
     type: "SEND_MESSAGE",
     message: {
-      reqId: `quote-${state.connectionGeneration}-${state.betGeneration}`,
+      reqId: `quote-${state.connectionGeneration}-${state.betGeneration}-${quoteSequence}`,
       type: "get_quote",
       bet: state.bet,
     },
@@ -202,6 +205,13 @@ export const roundReducer: RoundReducer = (
     }
 
     case "SET_BET": {
+      if (
+        state.phase === "Requesting" ||
+        state.phase === "Presenting" ||
+        state.phase === "Acknowledging"
+      ) {
+        return [state, []];
+      }
       if (!isValidBet(event.bet) || event.bet === state.bet) {
         return [state, []];
       }
@@ -524,6 +534,35 @@ export const roundReducer: RoundReducer = (
         return [state, []];
       }
 
+      if (state.phase === "Acknowledging") {
+        const nextReqGen = state.requestGeneration + 1;
+        const reqId = `open-${state.connectionGeneration}-${nextReqGen}`;
+        return [
+          {
+            ...state,
+            phase: "Recovering",
+            requestGeneration: nextReqGen,
+            pendingReqId: reqId,
+            isSlow: false,
+            lastError: {
+              code: event.code,
+              message: event.message,
+            },
+          },
+          [
+            { type: "CANCEL_TIMER", id: "slow_hint" },
+            { type: "CANCEL_TIMER", id: "mutation_deadline" },
+            {
+              type: "SEND_MESSAGE",
+              message: {
+                reqId,
+                type: "get_open_round",
+              },
+            },
+          ],
+        ];
+      }
+
       const nextPhase =
         state.phase === "Requesting"
           ? state.activeRound?.state === "acked"
@@ -576,10 +615,39 @@ export const roundReducer: RoundReducer = (
       ) {
         return [state, []];
       }
+      const nextReqGen = state.requestGeneration + 1;
+      if (state.phase === "Acknowledging") {
+        const nextConnGen = state.connectionGeneration + 1;
+        return [
+          {
+            ...state,
+            phase: "Recovering",
+            connectionGeneration: nextConnGen,
+            requestGeneration: nextReqGen,
+            pendingReqId: null,
+            isSlow: false,
+            lastError: {
+              code: "INTERNAL",
+              message: "Request timed out",
+            },
+          },
+          [
+            { type: "CANCEL_TIMER", id: "slow_hint" },
+            { type: "CANCEL_TIMER", id: "mutation_deadline" },
+            { type: "CANCEL_TIMER", id: "quote_debounce" },
+            {
+              type: "RESUME",
+              sessionId: state.sessionId,
+              connectionGeneration: nextConnGen,
+            },
+          ],
+        ];
+      }
       return [
         {
           ...state,
-          phase: state.phase === "Requesting" ? "Idle" : state.phase,
+          phase: "Idle",
+          requestGeneration: nextReqGen,
           pendingReqId: null,
           isSlow: false,
           lastError: {

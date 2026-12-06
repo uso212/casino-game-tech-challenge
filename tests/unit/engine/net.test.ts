@@ -97,6 +97,14 @@ describe("BrowserWebSocketPort", () => {
     socket.destroy();
   });
 
+  it("defaults userId to player-1 when omitted from the URL", () => {
+    const socket = new BrowserWebSocketPort(new URL("https://game.test/"));
+    expect(socket.userId).toBe("player-1");
+    expect(new URL(socket.endpoint).searchParams.get("userId")).toBe(
+      "player-1",
+    );
+  });
+
   it("filters malformed JSON and invalid protocol frames", () => {
     vi.stubGlobal("WebSocket", FakeWebSocket);
     const socket = new BrowserWebSocketPort(new URL("https://game.test/"));

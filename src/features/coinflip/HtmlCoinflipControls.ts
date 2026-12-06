@@ -6,7 +6,7 @@ import type {
 } from "../../contracts/index.ts";
 import { computeProjectedPayout } from "../../domain/index.ts";
 
-const amount = new Intl.NumberFormat(undefined, { maximumFractionDigits: 8 });
+const amount = new Intl.NumberFormat("en-US", { maximumFractionDigits: 8 });
 
 function requiredElement<T extends HTMLElement>(id: string): T {
   const element = document.getElementById(id);
@@ -100,16 +100,18 @@ export class HtmlCoinflipControls {
       state.phase === "Requesting" ||
       state.phase === "Presenting" ||
       state.phase === "Acknowledging";
+    const betDisabled =
+      state.sessionReplaced || state.phase === "Recovering" || busy;
+    this.#bet.disabled = betDisabled;
+    for (const chip of this.#chips) {
+      chip.disabled = betDisabled;
+    }
     const validBet =
       this.#bet.validity.valid && this.#bet.valueAsNumber === state.bet;
     const quote =
       validBet && state.quote?.bet === state.bet ? state.quote : null;
     this.#flip.disabled =
-      state.sessionReplaced ||
-      state.phase === "Recovering" ||
-      busy ||
-      state.balance === null ||
-      quote === null;
+      betDisabled || state.balance === null || quote === null;
 
     this.#balance.textContent =
       state.balance === null ? "—" : amount.format(state.balance);

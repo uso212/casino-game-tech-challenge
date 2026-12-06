@@ -90,7 +90,11 @@ describe("roundReducer", () => {
     expect(effects).toEqual([
       {
         type: "SEND_MESSAGE",
-        message: { reqId: "quote-0-0", type: "get_quote", bet: 1 },
+        message: {
+          reqId: expect.stringMatching(/^quote-0-0-\d+$/),
+          type: "get_quote",
+          bet: 1,
+        },
       },
     ]);
 
@@ -195,7 +199,11 @@ describe("roundReducer", () => {
       { type: "CANCEL_TIMER", id: "mutation_deadline" },
       {
         type: "SEND_MESSAGE",
-        message: { reqId: "quote-0-1", type: "get_quote", bet: 5 },
+        message: {
+          reqId: expect.stringMatching(/^quote-0-1-\d+$/),
+          type: "get_quote",
+          bet: 5,
+        },
       },
     ]);
   });
@@ -397,6 +405,172 @@ describe("roundReducer", () => {
     expect(takeoverEffects).toEqual([
       { type: "TAKEOVER", sessionId: "sess-1", connectionGeneration: 1 },
     ]);
+  });
+
+  it("recovers from ack error by querying open round", () => {
+    const ackState: RoundState = {
+      ...createInitialRoundState({ sessionId: "sess-1" }),
+      phase: "Acknowledging",
+      balance: 100,
+      requestGeneration: 2,
+      pendingReqId: "ack-0-2",
+      activeRound: {
+        id: "r-1",
+        bet: 1,
+        pick: "heads",
+        result: "heads",
+        won: true,
+        multiplier: 1.96,
+        payout: 1.96,
+        state: "presented",
+      },
+    };
+
+    const [errState, errEffects] = roundReducer(ackState, {
+      type: "ERROR_RECEIVED",
+      reqId: "ack-0-2",
+      code: "INTERNAL",
+      message: "Ack failed",
+      connectionGeneration: 0,
+      requestGeneration: 2,
+    });
+    expect(errState.phase).toBe("Recovering");
+    expect(errState.requestGeneration).toBe(3);
+    expect(errState.pendingReqId).toBe("open-0-3");
+    expect(errEffects).toEqual([
+      { type: "CANCEL_TIMER", id: "slow_hint" },
+      { type: "CANCEL_TIMER", id: "mutation_deadline" },
+      {
+        type: "SEND_MESSAGE",
+        message: { reqId: "open-0-3", type: "get_open_round" },
+      },
+    ]);
+
+    const [recovered, recoveredEffects] = roundReducer(errState, {
+      type: "OPEN_ROUND_RECEIVED",
+      reqId: "open-0-3",
+      round: null,
+      connectionGeneration: 0,
+      requestGeneration: 3,
+    });
+    expect(recovered.phase).toBe("Idle");
+    expect(recoveredEffects[0]?.type).toBe("SEND_MESSAGE");
+  });
+
+  it("recovers from ack timeout via RESUME and fences late acked replies", () => {
+    const ackState: RoundState = {
+      ...createInitialRoundState({ sessionId: "sess-1" }),
+      phase: "Acknowledging",
+      balance: 100,
+      requestGeneration: 2,
+      pendingReqId: "ack-0-2",
+      activeRound: {
+        id: "r-1",
+        bet: 1,
+        pick: "heads",
+        result: "heads",
+        won: true,
+        multiplier: 1.96,
+        payout: 1.96,
+        state: "presented",
+      },
+    };
+
+    const [timedOut, timeoutEffects] = roundReducer(ackState, {
+      type: "REQUEST_TIMEOUT",
+      requestGeneration: 2,
+    });
+    expect(timedOut.phase).toBe("Recovering");
+    expect(timedOut.requestGeneration).toBe(3);
+    expect(timedOut.connectionGeneration).toBe(1);
+    expect(timedOut.pendingReqId).toBeNull();
+    expect(timeoutEffects).toEqual([
+      { type: "CANCEL_TIMER", id: "slow_hint" },
+      { type: "CANCEL_TIMER", id: "mutation_deadline" },
+      { type: "CANCEL_TIMER", id: "quote_debounce" },
+      { type: "RESUME", sessionId: "sess-1", connectionGeneration: 1 },
+    ]);
+
+    const [lateAckState, lateAckEffects] = roundReducer(timedOut, {
+      type: "ACKED_RECEIVED",
+      reqId: "ack-0-2",
+      roundId: "r-1",
+      balance: 101.96,
+      connectionGeneration: 0,
+      requestGeneration: 2,
+    });
+    expect(lateAckState).toBe(timedOut);
+    expect(lateAckEffects).toEqual([]);
+  });
+
+  it("mints distinct reqIds for repeated get_quote at the same betGeneration", () => {
+    const state: RoundState = {
+      ...createInitialRoundState({ sessionId: "sess-1" }),
+      phase: "Idle",
+      balance: 100,
+      bet: 5,
+      betGeneration: 2,
+      quote: {
+        quoteId: "q-1",
+        bet: 5,
+        multiplier: 1.96,
+        expiresAt: "2026-01-01T00:00:00.000Z",
+        betGeneration: 2,
+      },
+    };
+
+    const [, firstEffects] = roundReducer(state, {
+      type: "QUOTE_EXPIRED",
+      quoteId: "q-1",
+      expiresAt: "2026-01-01T00:00:00.000Z",
+      nowMs: Date.parse("2026-01-01T00:00:01.000Z"),
+    });
+    const [, secondEffects] = roundReducer(state, {
+      type: "QUOTE_CHANGED",
+      quoteId: "q-other",
+      bet: 5,
+      multiplier: 1.95,
+      connectionGeneration: 0,
+    });
+
+    const firstMsg =
+      firstEffects[0]?.type === "SEND_MESSAGE" ? firstEffects[0].message : null;
+    const secondMsg =
+      secondEffects[0]?.type === "SEND_MESSAGE"
+        ? secondEffects[0].message
+        : null;
+    expect(firstMsg?.type).toBe("get_quote");
+    expect(secondMsg?.type).toBe("get_quote");
+    expect(firstMsg?.reqId).not.toBe(secondMsg?.reqId);
+  });
+
+  it("ignores SET_BET while Requesting, Presenting, or Acknowledging", () => {
+    const quote = {
+      quoteId: "q-1",
+      bet: 5,
+      multiplier: 1.96,
+      expiresAt: "2026-01-01T00:01:00.000Z",
+      betGeneration: 1,
+    };
+    for (const phase of [
+      "Requesting",
+      "Presenting",
+      "Acknowledging",
+    ] as const) {
+      const busyState: RoundState = {
+        ...createInitialRoundState({ bet: 5 }),
+        phase,
+        betGeneration: 1,
+        quote,
+      };
+      const [nextState, effects] = roundReducer(busyState, {
+        type: "SET_BET",
+        bet: 10,
+      });
+      expect(nextState).toBe(busyState);
+      expect(nextState.quote).toBe(quote);
+      expect(effects).toEqual([]);
+    }
   });
 });
 

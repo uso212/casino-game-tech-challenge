@@ -70,7 +70,7 @@ Append-only architectural and engineering decisions for the casino coin-flip cha
 - **Revisit:** Keep for all future milestone contract changes.
 
 ## D-10 M1 Vertical Slice Boundary and TextPresenter Placeholder
-- **Decision:** Implement M1 as a vertical slice with pure domain validators/reducer/store (`src/domain/`), engine/net wiring (`src/net/`, `src/app/`), and a `TextPresenter` placeholder before introducing the PixiJS coin presentation in M3.
+- **Decision:** Implement M1 as a vertical slice with pure domain validators/reducer/store (`src/domain/`), engine/net wiring (`src/engine/net/`, `src/app/`), and a `TextPresenter` placeholder before introducing the PixiJS coin presentation in M3.
 - **Alternatives:** Building PixiJS coin visuals alongside M1 domain/net wiring, or putting state transitions directly inside UI event handlers.
 - **Why:** Isolating domain/engine/composition boundaries early keeps state transitions deterministic and unit-testable, while `TextPresenter` lets us verify real browser WebSocket settlement end-to-end without waiting on M3 PixiJS art/animation.
 - **Evidence:** Commits `64e9681`, `2e8b324`, `b27c7cd`; 28 Vitest unit tests, 4 Edge e2e cases, and 2 live mock rounds with 1 placement and 0 console/page errors.
