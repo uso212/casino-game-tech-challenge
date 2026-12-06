@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import type { Effect, RoundDto } from "../../../src/contracts/index.ts";
+import type {
+  Effect,
+  RoundDto,
+  RoundState,
+} from "../../../src/contracts/index.ts";
 import {
   createInitialRoundState,
   createRoundStore,
@@ -34,6 +38,8 @@ describe("createInitialRoundState", () => {
       requestGeneration: 0,
       connectionGeneration: 0,
       pendingReqId: null,
+      quoteSequence: 0,
+      pendingQuoteReqId: null,
       quote: null,
       activeRound: null,
       activePlaybackToken: null,
@@ -109,14 +115,25 @@ describe("roundReducer", () => {
     expect(state.bet).toBe(5);
     expect(state.betGeneration).toBe(1);
     expect(state.quote).toBeNull();
+    expect(state.pendingQuoteReqId).toBeNull();
     expect(effects).toEqual([
       { type: "CANCEL_TIMER", id: "quote_debounce" },
       { type: "START_TIMER", id: "quote_debounce", delayMs: 150 },
     ]);
 
+    [state, effects] = roundReducer(state, {
+      type: "QUOTE_DEBOUNCED",
+      betGeneration: 1,
+      connectionGeneration: 0,
+    });
+    const quoteReqId =
+      effects[0]?.type === "SEND_MESSAGE" ? effects[0].message.reqId : "";
+    expect(quoteReqId).toMatch(/^quote-0-1-\d+$/);
+    expect(state.pendingQuoteReqId).toBe(quoteReqId);
+
     [state] = roundReducer(state, {
       type: "QUOTE_RECEIVED",
-      reqId: "quote-0-1",
+      reqId: quoteReqId,
       quoteId: "q-1",
       bet: 5,
       multiplier: 1.95,
@@ -125,6 +142,7 @@ describe("roundReducer", () => {
       connectionGeneration: 0,
     });
     expect(state.quote?.quoteId).toBe("q-1");
+    expect(state.pendingQuoteReqId).toBeNull();
 
     const nowMs = Date.parse("2026-12-06T00:00:00.000Z");
     [state, effects] = roundReducer(state, { type: "FLIP_REQUESTED", nowMs });
@@ -440,10 +458,13 @@ describe("roundReducer", () => {
     expect(errEffects).toEqual([
       { type: "CANCEL_TIMER", id: "slow_hint" },
       { type: "CANCEL_TIMER", id: "mutation_deadline" },
+      { type: "CANCEL_TIMER", id: "quote_debounce" },
       {
         type: "SEND_MESSAGE",
         message: { reqId: "open-0-3", type: "get_open_round" },
       },
+      { type: "START_TIMER", id: "slow_hint", delayMs: 2500 },
+      { type: "START_TIMER", id: "mutation_deadline", delayMs: 8000 },
     ]);
 
     const [recovered, recoveredEffects] = roundReducer(errState, {
@@ -454,7 +475,22 @@ describe("roundReducer", () => {
       requestGeneration: 3,
     });
     expect(recovered.phase).toBe("Idle");
-    expect(recoveredEffects[0]?.type).toBe("SEND_MESSAGE");
+    expect(recoveredEffects).toEqual([
+      { type: "CANCEL_TIMER", id: "slow_hint" },
+      { type: "CANCEL_TIMER", id: "mutation_deadline" },
+      {
+        type: "SEND_MESSAGE",
+        message: {
+          reqId: expect.stringMatching(/^quote-0-0-\d+$/),
+          type: "get_quote",
+          bet: 1,
+        },
+      },
+      {
+        type: "SEND_MESSAGE",
+        message: { reqId: "balance-0-3", type: "get_balance" },
+      },
+    ]);
   });
 
   it("recovers from ack timeout via RESUME and fences late acked replies", () => {
@@ -519,13 +555,13 @@ describe("roundReducer", () => {
       },
     };
 
-    const [, firstEffects] = roundReducer(state, {
+    const [afterExpire, firstEffects] = roundReducer(state, {
       type: "QUOTE_EXPIRED",
       quoteId: "q-1",
       expiresAt: "2026-01-01T00:00:00.000Z",
       nowMs: Date.parse("2026-01-01T00:00:01.000Z"),
     });
-    const [, secondEffects] = roundReducer(state, {
+    const [, secondEffects] = roundReducer(afterExpire, {
       type: "QUOTE_CHANGED",
       quoteId: "q-other",
       bet: 5,
@@ -542,6 +578,225 @@ describe("roundReducer", () => {
     expect(firstMsg?.type).toBe("get_quote");
     expect(secondMsg?.type).toBe("get_quote");
     expect(firstMsg?.reqId).not.toBe(secondMsg?.reqId);
+  });
+
+  it("is pure: identical (state, event) inputs produce identical outputs", () => {
+    const state = {
+      ...createInitialRoundState({ sessionId: "sess-1" }),
+      phase: "Idle" as const,
+      balance: 100,
+      bet: 5,
+      betGeneration: 1,
+    };
+    const event = {
+      type: "QUOTE_DEBOUNCED" as const,
+      betGeneration: 1,
+      connectionGeneration: 0,
+    };
+
+    const first = roundReducer(state, event);
+    const second = roundReducer(state, event);
+    expect(first).toEqual(second);
+  });
+
+  it("fences out-of-order QUOTE_RECEIVED and ignores QUOTE_CHANGED while busy", () => {
+    const base = {
+      ...createInitialRoundState({ sessionId: "sess-1" }),
+      phase: "Idle" as const,
+      balance: 100,
+      bet: 5,
+      betGeneration: 1,
+    };
+
+    const [s1, e1] = roundReducer(base, {
+      type: "QUOTE_DEBOUNCED",
+      betGeneration: 1,
+      connectionGeneration: 0,
+    });
+    const req1 = e1[0]?.type === "SEND_MESSAGE" ? e1[0].message.reqId : "";
+
+    const [s2, e2] = roundReducer(s1, {
+      type: "QUOTE_DEBOUNCED",
+      betGeneration: 1,
+      connectionGeneration: 0,
+    });
+    const req2 = e2[0]?.type === "SEND_MESSAGE" ? e2[0].message.reqId : "";
+    expect(req1).not.toBe(req2);
+    expect(s2.pendingQuoteReqId).toBe(req2);
+
+    // Out-of-order reply for req1 is fenced because pendingQuoteReqId is req2
+    const [fencedState, fencedEffects] = roundReducer(s2, {
+      type: "QUOTE_RECEIVED",
+      reqId: req1,
+      quoteId: "q-old",
+      bet: 5,
+      multiplier: 1.9,
+      expiresAt: "2026-12-06T00:05:00.000Z",
+      betGeneration: 1,
+      connectionGeneration: 0,
+    });
+    expect(fencedState).toBe(s2);
+    expect(fencedEffects).toEqual([]);
+
+    // Matching req2 updates quote and clears pendingQuoteReqId
+    const [quoted] = roundReducer(s2, {
+      type: "QUOTE_RECEIVED",
+      reqId: req2,
+      quoteId: "q-new",
+      bet: 5,
+      multiplier: 1.95,
+      expiresAt: "2026-12-06T00:05:00.000Z",
+      betGeneration: 1,
+      connectionGeneration: 0,
+    });
+    expect(quoted.pendingQuoteReqId).toBeNull();
+    expect(quoted.quote?.quoteId).toBe("q-new");
+
+    // QUOTE_CHANGED is ignored while Requesting / Presenting / Acknowledging / Recovering
+    for (const phase of [
+      "Requesting",
+      "Presenting",
+      "Acknowledging",
+      "Recovering",
+    ] as const) {
+      const busy = { ...quoted, phase };
+      const [nextBusy, busyEffects] = roundReducer(busy, {
+        type: "QUOTE_CHANGED",
+        quoteId: "q-other",
+        bet: 5,
+        multiplier: 1.92,
+        connectionGeneration: 0,
+      });
+      expect(nextBusy).toBe(busy);
+      expect(busyEffects).toEqual([]);
+    }
+  });
+
+  it("escalates get_open_round timeout and error to RESUME", () => {
+    const recovering: RoundState = {
+      ...createInitialRoundState({ sessionId: "sess-1" }),
+      phase: "Recovering",
+      balance: 100,
+      requestGeneration: 3,
+      pendingReqId: "open-0-3",
+    };
+
+    const [timedOut, timeoutEffects] = roundReducer(recovering, {
+      type: "REQUEST_TIMEOUT",
+      requestGeneration: 3,
+    });
+    expect(timedOut.phase).toBe("Recovering");
+    expect(timedOut.connectionGeneration).toBe(1);
+    expect(timedOut.pendingReqId).toBeNull();
+    expect(timeoutEffects).toEqual([
+      { type: "CANCEL_TIMER", id: "slow_hint" },
+      { type: "CANCEL_TIMER", id: "mutation_deadline" },
+      { type: "CANCEL_TIMER", id: "quote_debounce" },
+      { type: "RESUME", sessionId: "sess-1", connectionGeneration: 1 },
+    ]);
+
+    const [errored, errorEffects] = roundReducer(recovering, {
+      type: "ERROR_RECEIVED",
+      reqId: "open-0-3",
+      code: "INTERNAL",
+      message: "Open round lookup failed",
+      connectionGeneration: 0,
+      requestGeneration: 3,
+    });
+    expect(errored.phase).toBe("Recovering");
+    expect(errored.connectionGeneration).toBe(1);
+    expect(errored.pendingReqId).toBeNull();
+    expect(errorEffects).toEqual([
+      { type: "CANCEL_TIMER", id: "slow_hint" },
+      { type: "CANCEL_TIMER", id: "mutation_deadline" },
+      { type: "CANCEL_TIMER", id: "quote_debounce" },
+      { type: "RESUME", sessionId: "sess-1", connectionGeneration: 1 },
+    ]);
+  });
+
+  it("clears stale quote on resumed welcome and blocks flip until new quote arrives", () => {
+    const staleQuoted: RoundState = {
+      ...createInitialRoundState({ sessionId: "sess-1", bet: 5 }),
+      phase: "Recovering",
+      connectionGeneration: 1,
+      quote: {
+        quoteId: "q-stale",
+        bet: 5,
+        multiplier: 1.95,
+        expiresAt: "2026-12-06T00:10:00.000Z",
+        betGeneration: 0,
+      },
+    };
+
+    const [welcomed, welcomeEffects] = roundReducer(staleQuoted, {
+      type: "WELCOME_RECEIVED",
+      reqId: "hello-1",
+      sessionId: "sess-1",
+      balance: 100,
+      openRound: null,
+      resumed: true,
+      connectionGeneration: 1,
+      requestGeneration: 0,
+    });
+    expect(welcomed.phase).toBe("Idle");
+    expect(welcomed.quote).toBeNull();
+    expect(welcomed.pendingQuoteReqId).toMatch(/^quote-1-0-\d+$/);
+    expect(welcomeEffects[0]?.type).toBe("SEND_MESSAGE");
+
+    const nowMs = Date.parse("2026-12-06T00:00:00.000Z");
+    const [blockedFlip, blockedEffects] = roundReducer(welcomed, {
+      type: "FLIP_REQUESTED",
+      nowMs,
+    });
+    expect(blockedFlip).toBe(welcomed);
+    expect(blockedEffects).toEqual([]);
+  });
+
+  it("escalates place_round timeout to RESUME and ROUND_OPEN error to get_open_round", () => {
+    const requesting: RoundState = {
+      ...createInitialRoundState({ sessionId: "sess-1", bet: 5 }),
+      phase: "Requesting",
+      balance: 100,
+      requestGeneration: 1,
+      pendingReqId: "place-0-1",
+    };
+
+    const [timedOut, timeoutEffects] = roundReducer(requesting, {
+      type: "REQUEST_TIMEOUT",
+      requestGeneration: 1,
+    });
+    expect(timedOut.phase).toBe("Recovering");
+    expect(timedOut.connectionGeneration).toBe(1);
+    expect(timedOut.pendingReqId).toBeNull();
+    expect(timeoutEffects).toEqual([
+      { type: "CANCEL_TIMER", id: "slow_hint" },
+      { type: "CANCEL_TIMER", id: "mutation_deadline" },
+      { type: "CANCEL_TIMER", id: "quote_debounce" },
+      { type: "RESUME", sessionId: "sess-1", connectionGeneration: 1 },
+    ]);
+
+    const [roundOpen, roundOpenEffects] = roundReducer(requesting, {
+      type: "ERROR_RECEIVED",
+      reqId: "place-0-1",
+      code: "ROUND_OPEN",
+      message: "Round already open",
+      connectionGeneration: 0,
+      requestGeneration: 1,
+    });
+    expect(roundOpen.phase).toBe("Recovering");
+    expect(roundOpen.requestGeneration).toBe(2);
+    expect(roundOpen.pendingReqId).toBe("open-0-2");
+    expect(roundOpenEffects).toEqual([
+      { type: "CANCEL_TIMER", id: "slow_hint" },
+      { type: "CANCEL_TIMER", id: "mutation_deadline" },
+      { type: "CANCEL_TIMER", id: "quote_debounce" },
+      {
+        type: "SEND_MESSAGE",
+        message: { reqId: "open-0-2", type: "get_open_round" },
+      },
+      { type: "START_TIMER", id: "slow_hint", delayMs: 2500 },
+      { type: "START_TIMER", id: "mutation_deadline", delayMs: 8000 },
+    ]);
   });
 
   it("ignores SET_BET while Requesting, Presenting, or Acknowledging", () => {

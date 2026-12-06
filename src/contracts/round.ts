@@ -69,6 +69,8 @@ export interface RoundState {
   readonly requestGeneration: number;
   readonly connectionGeneration: number;
   readonly pendingReqId: string | null;
+  readonly quoteSequence: number;
+  readonly pendingQuoteReqId: string | null;
   readonly quote: QuoteSnapshot | null;
   readonly activeRound: RoundDto | null;
   readonly activePlaybackToken: string | null;
@@ -87,6 +89,11 @@ export interface RoundState {
 export type RoundEvent =
   | { readonly type: "SELECT_PICK"; readonly pick: CoinPick }
   | { readonly type: "SET_BET"; readonly bet: number }
+  | {
+      readonly type: "QUOTE_DEBOUNCED";
+      readonly betGeneration: number;
+      readonly connectionGeneration: number;
+    }
   /**
    * Updates Turbo mode. When `turbo` is set to `true` during an in-flight
    * `Presenting` phase, the reducer uses the same `SKIP_PLAYBACK` path as

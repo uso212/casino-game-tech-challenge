@@ -3,6 +3,7 @@
 Append-only log of AI proposals, dispositions (`kept` | `changed` | `rejected`), and verification.
 
 ## AI-01 CSS Coin Fallback Proposal Rejected in Favor of Mandatory PixiJS
+
 - **Tool:** Multi-agent planning synthesis (`plan/SOLUTION.md`) + Antigravity session
 - **Prompt/context:** Reviewing `plan/SOLUTION.md` stack & fallback strategy before starting implementation.
 - **Proposed:** Keep a CSS coin fallback in `plan/SOLUTION.md` in case PixiJS startup dominates the cold-load trace.
@@ -12,6 +13,7 @@ Append-only log of AI proposals, dispositions (`kept` | `changed` | `rejected`),
 - **Related D-##:** `D-01`
 
 ## AI-02 Round 2 Planning Rejections (Audio Gate, Missed-Pings Rule, +π Formula, Event Bus)
+
 - **Tool:** Multi-agent orchestration (`plan/ORCHESTRATION.md`: Claude Sonnet 5.5, Gemini 4 Hydrogen, GPT-6.2-Sol)
 - **Prompt/context:** Cross-challenge round on initial coin-flip client architecture proposals.
 - **Proposed:** Coordinator proposed (a) a "tap to start" audio unlock gate, (b) a "2 missed pings" dead-socket rule, (c) a `+π` coin landing formula, and (d) a premature generic event bus / `GameModule`.
@@ -21,6 +23,7 @@ Append-only log of AI proposals, dispositions (`kept` | `changed` | `rejected`),
 - **Related D-##:** `D-02`, `D-03`
 
 ## AI-03 Alignment of SOLUTION.md and pixi-architecture Skill
+
 - **Tool:** Antigravity session (user-proposed reconciliation + refinement)
 - **Prompt/context:** Resolving three conflicts between `plan/SOLUTION.md` and `.agents/skills/pixi-architecture/SKILL.md` (directory topology, Event Bus vs. Reducer, State Machine API) plus PixiJS v8 async `init()` and explicit Composition Root / Observer patterns.
 - **Proposed:** Merge `core/` conflict into `contracts/` → `domain/` + `engine/` → `features/*` → `app/CompositionRoot.ts`; use `store.subscribe` Observer + pure reducer for authoritative round state and reserve `EventBus` for fire-and-forget cues; reserve `enter`/`update`/`exit` for Pixi visual states; guard `await app.init({ resizeTo: stageEl })`.
@@ -30,6 +33,7 @@ Append-only log of AI proposals, dispositions (`kept` | `changed` | `rejected`),
 - **Related D-##:** `D-04`
 
 ## AI-04 Independent Review R0 of Fixer's First Contract Draft
+
 - **Tool:** Independent reviewer R0 (Antigravity / Neon)
 - **Prompt/context:** Review of Fixer's initial `src/contracts/` draft before M1 implementation.
 - **Proposed:** Initial contract types and reducer signatures.
@@ -39,6 +43,7 @@ Append-only log of AI proposals, dispositions (`kept` | `changed` | `rejected`),
 - **Related D-##:** `D-06`, `D-09`
 
 ## AI-05 Second Independent Review R0b of Contracts & Cold-Load Trace
+
 - **Tool:** Independent reviewer R0b (Codex / Sol)
 - **Prompt/context:** Follow-up review of updated M0 contracts and baseline artifacts.
 - **Proposed:** Updated contracts after R0 fixes.
@@ -48,6 +53,7 @@ Append-only log of AI proposals, dispositions (`kept` | `changed` | `rejected`),
 - **Related D-##:** `D-07`, `D-08`, `D-09`
 
 ## AI-06 Fixer's `npm ci` Lockfile Failure Report Rejected as Repo Bug
+
 - **Tool:** Fixer worker
 - **Prompt/context:** Fixer reported that `npm ci` failed on the committed `package-lock.json`.
 - **Proposed:** Treat `package-lock.json` as broken in the repository.
@@ -57,6 +63,7 @@ Append-only log of AI proposals, dispositions (`kept` | `changed` | `rejected`),
 - **Related D-##:** `D-03`
 
 ## AI-07 Model Fallback from Claude via `agy` to Hydrogen
+
 - **Tool:** Orca worker start helper (`agy`)
 - **Prompt/context:** Dispatching a worker with Claude via `agy`.
 - **Proposed:** Launch worker with Claude model via `agy`.
@@ -66,10 +73,21 @@ Append-only log of AI proposals, dispositions (`kept` | `changed` | `rejected`),
 - **Related D-##:** `D-09`
 
 ## AI-08 Independent Review R1 Rejection and Fixes on `feat/m1-vertical-slice`
+
 - **Tool:** Independent reviewer R1
 - **Prompt/context:** Review of M1 vertical slice (`f08ca0b`) on `feat/m1-vertical-slice`.
 - **Proposed:** Ship `f08ca0b` with unstubbed `smoke.spec.ts`, `Acknowledging` error/timeout paths left in `Acknowledging`, deterministic `quote-${connGen}-${betGen}` `reqId`s, active bet inputs during mutations, no default `userId`, `src/net/` path in `D-10`, and default-locale number formatting.
 - **Disposition:** `rejected`
 - **Why:** R1 returned `CHANGES_REQUESTED` for 1 blocker (`smoke.spec.ts` failing without a live mock server), 2 major bugs (`Acknowledging` wedge on error/timeout and colliding `get_quote` `reqId`s), and 4 minor issues (bet-input/debounce guards, missing default `userId`, stale `src/net/` path in `D-10`, and locale mismatch).
 - **Verification:** Updated `smoke.spec.ts`, `reducer.ts`, `CompositionRoot.ts`, `HtmlCoinflipControls.ts`, `BrowserWebSocketPort.ts`, `DECISIONS.md`, and unit tests; verified with `npm run verify` and standalone `npm run test:e2e`.
+- **Related D-##:** `D-10`
+
+## AI-09 Independent Review R1b Rejection and Root-Cause Purity/Fencing Fix
+
+- **Tool:** Independent reviewer R1b (`pro` planner blueprint)
+- **Prompt/context:** Follow-up review of `16cb884` on `feat/m1-vertical-slice`.
+- **Proposed:** Keep module-level `quoteSequence` in `reducer.ts`, `CompositionRoot.#quoteSequence` for debounced quotes, and partial recovery/error guards.
+- **Disposition:** `rejected`
+- **Why:** R1b returned `CHANGES_REQUESTED` for 5 major findings: impure module-level `quoteSequence` in `reducer.ts`, split/unfenced `get_quote` minting in `CompositionRoot`, incomplete `get_open_round` timeout/error recovery and missing `get_balance` refresh on `OPEN_ROUND_RECEIVED(null)`, stale `quote` surviving `WELCOME_RECEIVED` / `SOCKET_DISCONNECTED` / `TAKEOVER_REQUESTED`, and `place_round` `REQUEST_TIMEOUT` / `ROUND_OPEN` failing to escalate to `Recovering`.
+- **Verification:** Moved `quoteSequence`, `pendingQuoteReqId`, `QUOTE_DEBOUNCED`, `issueQuote`, `enterOpenRoundRecovery`, and `escalateToResume` into pure `roundReducer`; routed `quote_debounce` and `error` fencing through `CompositionRoot`; added unit and `CompositionRoot` integration tests; verified with `npm run verify`, `npm test`, and `npm run test:e2e`.
 - **Related D-##:** `D-10`
