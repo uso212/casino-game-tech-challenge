@@ -96,3 +96,10 @@ Append-only architectural and engineering decisions for the casino coin-flip cha
 - **Why:** Deferring `@pixi/sound` trims the initial critical-path bundle and speeds up throttled cold playable load (2648 ms / 167.2 KiB gz -> 2382 ms / 159.55 KiB gz) without sacrificing first-gesture audio unlock; the 28-test Playwright Edge suite verifies real browser gameplay, responsiveness, and zero console/page errors.
 - **Evidence:** Commit `9960948`; 93/93 Vitest unit tests, 28/28 Edge E2E tests (0 console/page errors), throttled cold playable median 2382 ms / 159.55 KiB gz (down from 2648 ms / 167.2 KiB gz), and 4 captured screenshots.
 - **Revisit:** If audio preloading requirements change or additional browser targets are added.
+
+## D-14 Real-Money Identity, Server-Authoritative RNG, and DevTools Tampering
+- **Decision:** Keep all RNG, payout calculation, quote pricing, and balance state strictly server-authoritative; treat client state as a display-only projection of server snapshots (`welcome`, `quote`, `bet_ack`, `result`, `resumed`), and never trust client-side balance or outcome values.
+- **Alternatives:** Client-side RNG with server verification, or optimistic local balance updates without server confirmation.
+- **Why:** Prevents DevTools tampering (editing DOM, localStorage, or JS state cannot alter server-settled outcomes or balances) and isolates real-money identity to an authenticated WebSocket handshake token.
+- **Evidence:** `src/domain/reducer.ts` (server-snapshot-driven transitions), `src/contracts/protocol.ts`, `KNOWN_GAPS.md` (real-money auth omission).
+- **Revisit:** When integrating production JWT/OAuth token exchange into `BrowserWebSocketPort.ts`.
