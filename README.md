@@ -23,7 +23,7 @@ Mobile-first PixiJS v8 + TypeScript Coinflip client built for low-end Android de
 
 ## URL Query Configuration
 
-- `?ws=ws://localhost:8080/ws` — Override the WebSocket endpoint.
+- `?ws=ws://localhost:8080/games/coinflip` — Override the WebSocket endpoint.
 - `?userId=player-1` — Override the session user ID for multi-tab / takeover testing.
 
 ## Verification & Performance Commands
@@ -35,4 +35,4 @@ Mobile-first PixiJS v8 + TypeScript Coinflip client built for low-end Android de
 ## Credits & Verification Note
 
 - Built with PixiJS v8, GSAP, `@pixi/sound` (deferred load), Vite, Vitest, and Playwright.
-- All automated checks (`npm run verify`, `npm run test:e2e`, `npm run perf:cold`) were verified on Windows 11 with Microsoft Edge mobile emulation (`390x844`, `1.6 Mbps / 0.75 Mbps`, `150 ms` RTT, `4x` CPU). Physical Android device testing is documented in [KNOWN_GAPS.md](file:///C:/Users/jonat/orca/workspaces/casino-game-tech-challenge/docs-m5/KNOWN_GAPS.md).
+- All automated checks (`npm run verify`, `npm run test:e2e`, `npm run perf:cold`) were verified on Windows 11 with Microsoft Edge mobile emulation (`390x844`, `1.6 Mbps / 0.75 Mbps`, `150 ms` RTT, `4x` CPU). Physical Android device testing is documented in [KNOWN_GAPS.md](KNOWN_GAPS.md).

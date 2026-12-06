@@ -20,10 +20,10 @@ Cold-load and runtime performance measurements for the Coinflip client.
 | Critical Transfer | `111.01 KiB gz` | `167.20 KiB gz` | `159.55 KiB gz` |
 | Total Transfer (Initial Load) | — | `167.20 KiB gz` | `159.55 KiB gz` |
 
-- **Source fixtures:** [tests/fixtures/baseline.json](file:///C:/Users/jonat/orca/workspaces/casino-game-tech-challenge/docs-m5/tests/fixtures/baseline.json), [tests/fixtures/perf-m4.json](file:///C:/Users/jonat/orca/workspaces/casino-game-tech-challenge/docs-m5/tests/fixtures/perf-m4.json).
+- **Source fixtures:** [tests/fixtures/baseline.json](tests/fixtures/baseline.json), [tests/fixtures/perf-m4.json](tests/fixtures/perf-m4.json).
 - **Key optimization:** Deferring `@pixi/sound` loading until first user gesture reduced initial critical transfer from `167.20 KiB gz` to `159.55 KiB gz` and improved median time-to-playable from `2648 ms` to `2382 ms` (`-266 ms`).
 
 ## Verification Scope
 
 - **Emulation:** Verified in Edge mobile emulation (`390x844`, `1.6/0.75 Mbps`, `150 ms` RTT, `4x` CPU).
-- **Real-phone verification:** Not executed on physical Android hardware in this challenge (see [KNOWN_GAPS.md](file:///C:/Users/jonat/orca/workspaces/casino-game-tech-challenge/docs-m5/KNOWN_GAPS.md)).
+- **Real-phone verification:** Not executed on physical Android hardware in this challenge (see [KNOWN_GAPS.md](KNOWN_GAPS.md)).
