@@ -2403,6 +2403,178 @@ describe("roundReducer", () => {
     expect(settled.ackRecoveryRoundId).toBeNull();
     expect(settled.ackRecoveryAttempts).toBe(0);
   });
+
+  it("captures ackRecoveryRoundId on PRESENTATION_COMPLETE, SESSION_REPLACED, and 4009 so takeover hello timeouts stop at the manual Retry gate after 3 attempts", () => {
+    const presenting: RoundState = {
+      ...createInitialRoundState(),
+      phase: "Presenting",
+      sessionId: "sess-1",
+      balance: 95,
+      connectionGeneration: 1,
+      requestGeneration: 2,
+      activeRound: makeRound({ id: "round-ack-4009", state: "open" }),
+      activePlaybackToken: "1:2:round-ack-4009",
+    };
+
+    const [acknowledging] = roundReducer(presenting, {
+      type: "PRESENTATION_COMPLETE",
+      roundId: "round-ack-4009",
+      playbackToken: "1:2:round-ack-4009",
+    });
+    expect(acknowledging.phase).toBe("Acknowledging");
+    expect(acknowledging.ackRecoveryRoundId).toBe("round-ack-4009");
+
+    const [replaced] = roundReducer(acknowledging, {
+      type: "SESSION_REPLACED",
+      connectionGeneration: 1,
+    });
+    expect(replaced.phase).toBe("Recovering");
+    expect(replaced.sessionReplaced).toBe(true);
+    expect(replaced.ackRecoveryRoundId).toBe("round-ack-4009");
+
+    const [disconnected4009] = roundReducer(replaced, {
+      type: "SOCKET_DISCONNECTED",
+      code: 4009,
+      connectionGeneration: 2,
+    });
+    expect(disconnected4009.phase).toBe("Recovering");
+    expect(disconnected4009.ackRecoveryRoundId).toBe("round-ack-4009");
+
+    // Also verify direct 4009 close during Acknowledging without prior SESSION_REPLACED
+    const [direct4009] = roundReducer(
+      { ...acknowledging, ackRecoveryRoundId: null },
+      {
+        type: "SOCKET_DISCONNECTED",
+        code: 4009,
+        connectionGeneration: 1,
+      },
+    );
+    expect(direct4009.ackRecoveryRoundId).toBe("round-ack-4009");
+
+    let [current] = roundReducer(disconnected4009, {
+      type: "TAKEOVER_REQUESTED",
+    });
+    expect(current.ackRecoveryRoundId).toBe("round-ack-4009");
+    expect(current.ackRecoveryAttempts).toBe(0);
+
+    for (let attempt = 1; attempt <= 3; attempt += 1) {
+      [current] = roundReducer(current, {
+        type: "SOCKET_OPENED",
+        connectionGeneration: current.connectionGeneration,
+      });
+      const [timedOut, timeoutEffects] = roundReducer(current, {
+        type: "REQUEST_TIMEOUT",
+        requestGeneration: current.requestGeneration,
+      });
+      expect(timedOut.ackRecoveryAttempts).toBe(attempt);
+      expect(timeoutEffects.some((e) => e.type === "RESUME")).toBe(true);
+      current = timedOut;
+    }
+
+    [current] = roundReducer(current, {
+      type: "SOCKET_OPENED",
+      connectionGeneration: current.connectionGeneration,
+    });
+    const [gated, gatedEffects] = roundReducer(current, {
+      type: "REQUEST_TIMEOUT",
+      requestGeneration: current.requestGeneration,
+    });
+    expect(gated.phase).toBe("Recovering");
+    expect(gated.ackRecoveryAttempts).toBe(4);
+    expect(gated.lastError?.code).toBe("INTERNAL");
+    expect(gatedEffects.some((e) => e.type === "RESUME")).toBe(false);
+  });
+
+  it("preserves settled activeRound and repriceNotice on same-session resumed welcome with openRound null", () => {
+    // (a) Dropped ack_round reply -> RESUME -> WELCOME_RECEIVED(resumed: true, openRound: null)
+    const acknowledging: RoundState = {
+      ...createInitialRoundState(),
+      phase: "Acknowledging",
+      sessionId: "sess-1",
+      balance: 95,
+      connectionGeneration: 1,
+      requestGeneration: 4,
+      pendingReqId: "ack-1-4",
+      activeRound: makeRound({
+        id: "r-dropped-ack",
+        multiplier: 1.92,
+        payout: 9.6,
+        state: "pending_ack",
+      }),
+      repriceNotice: { from: 1.98, to: 1.92 },
+      ackRecoveryRoundId: "r-dropped-ack",
+      ackRecoveryAttempts: 0,
+    };
+
+    const [timedOut, timeoutEffects] = roundReducer(acknowledging, {
+      type: "REQUEST_TIMEOUT",
+      requestGeneration: 4,
+    });
+    expect(timeoutEffects.some((e) => e.type === "RESUME")).toBe(true);
+
+    const [opened] = roundReducer(timedOut, {
+      type: "SOCKET_OPENED",
+      connectionGeneration: timedOut.connectionGeneration,
+    });
+    const [settledFromAck, settledEffects] = roundReducer(opened, {
+      type: "WELCOME_RECEIVED",
+      reqId: opened.pendingReqId!,
+      sessionId: "sess-1",
+      balance: 104.6,
+      openRound: null,
+      resumed: true,
+      connectionGeneration: opened.connectionGeneration,
+      requestGeneration: opened.requestGeneration,
+    });
+    expect(settledFromAck.phase).toBe("Settled");
+    expect(settledFromAck.activeRound).toEqual(
+      makeRound({
+        id: "r-dropped-ack",
+        multiplier: 1.92,
+        payout: 9.6,
+        state: "acked",
+      }),
+    );
+    expect(settledFromAck.repriceNotice).toEqual({ from: 1.98, to: 1.92 });
+    expect(settledFromAck.ackRecoveryRoundId).toBeNull();
+    expect(settledFromAck.ackRecoveryAttempts).toBe(0);
+    expect(
+      settledEffects.some(
+        (e) => e.type === "SEND_MESSAGE" && e.message.type === "get_quote",
+      ),
+    ).toBe(true);
+    expect(
+      settledEffects.some(
+        (e) =>
+          e.type === "SEND_MESSAGE" &&
+          (e.message.type === "ack_round" || e.message.type === "place_round"),
+      ),
+    ).toBe(false);
+
+    // (b) Disconnect from Settled -> WELCOME_RECEIVED(resumed: true, openRound: null)
+    const [disconnected] = roundReducer(settledFromAck, {
+      type: "SOCKET_DISCONNECTED",
+      code: 1006,
+      connectionGeneration: settledFromAck.connectionGeneration,
+    });
+    const [reopened] = roundReducer(disconnected, {
+      type: "SOCKET_OPENED",
+      connectionGeneration: disconnected.connectionGeneration,
+    });
+    const [settledAgain] = roundReducer(reopened, {
+      type: "WELCOME_RECEIVED",
+      reqId: reopened.pendingReqId!,
+      sessionId: "sess-1",
+      balance: 104.6,
+      openRound: null,
+      resumed: true,
+      connectionGeneration: reopened.connectionGeneration,
+      requestGeneration: reopened.requestGeneration,
+    });
+    expect(settledAgain.phase).toBe("Settled");
+    expect(settledAgain.activeRound).toEqual(settledFromAck.activeRound);
+    expect(settledAgain.repriceNotice).toEqual({ from: 1.98, to: 1.92 });
+  });
 });
 
 describe("createRoundStore", () => {

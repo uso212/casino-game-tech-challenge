@@ -286,12 +286,53 @@ export function isQuoteExpired(input: QuoteExpiryInput): boolean {
   return input.nowMs >= expiresAtMs;
 }
 
-/** Computes a cent-safe projected payout rounded to 2 decimal places. */
+interface DecimalParts {
+  readonly sign: -1 | 1;
+  readonly digits: bigint;
+  readonly scale: number;
+}
+
+function parseDecimal(value: number): DecimalParts {
+  const raw = value.toString();
+  const sign: -1 | 1 = raw.startsWith("-") ? -1 : 1;
+  const unsigned = sign === -1 ? raw.slice(1) : raw;
+  const [mantissa, expPart] = unsigned.split(/[eE]/);
+  const exp = expPart !== undefined ? Number.parseInt(expPart, 10) : 0;
+  const [intPart = "", fracPart = ""] = (mantissa ?? "").split(".");
+  let digits = BigInt(`${intPart}${fracPart}` || "0");
+  let scale = fracPart.length - exp;
+  if (scale < 0) {
+    digits *= 10n ** BigInt(-scale);
+    scale = 0;
+  }
+  return { sign, digits, scale };
+}
+
+/** Computes a cent-safe projected payout rounded half-up to 2 decimal places. */
 export function computeProjectedPayout(
   bet: number,
   multiplier: number,
 ): number {
-  return Math.round(bet * multiplier * 100) / 100;
+  if (!Number.isFinite(bet) || !Number.isFinite(multiplier)) {
+    return 0;
+  }
+  const a = parseDecimal(bet);
+  const b = parseDecimal(multiplier);
+  const sign = a.sign * b.sign;
+  const product = a.digits * b.digits;
+  const scale = a.scale + b.scale;
+
+  let cents: bigint;
+  if (scale <= 2) {
+    cents = product * 10n ** BigInt(2 - scale);
+  } else {
+    const divisor = 10n ** BigInt(scale - 2);
+    const remainder = product % divisor;
+    cents = product / divisor + (remainder * 2n >= divisor ? 1n : 0n);
+  }
+
+  const rounded = Number(cents) / 100;
+  return sign < 0 && rounded !== 0 ? -rounded : rounded;
 }
 
 /**

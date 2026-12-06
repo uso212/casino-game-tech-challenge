@@ -236,6 +236,7 @@ describe("bet, quote expiry, payout, and reprice helpers", () => {
     expect(computeProjectedPayout(10, 1.95)).toBe(19.5);
     expect(computeProjectedPayout(0.1, 3)).toBe(0.3);
     expect(computeProjectedPayout(1.235, 1)).toBe(1.24);
+    expect(computeProjectedPayout(1, 1.005)).toBe(1.01);
   });
 
   it("detects multiplier repricing beyond floating-point epsilon", () => {
