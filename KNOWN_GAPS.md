@@ -14,3 +14,7 @@ Documented cuts, omissions, and verification boundaries for the current implemen
 
 3. **Biggest Remaining Uncertainty**
    - **What it is:** Real-world WebSocket jitter and WebGL context recovery on low-memory Android WebViews under background/foreground tab switching.
+
+4. **Mock Balance Reset**
+   - **What is omitted:** When balance reaches `0` or `bet > balance`, the mock server rejects `place_round` with `INSUFFICIENT_BALANCE`; it has no top-up or balance-reset endpoint.
+   - **Workaround:** Switch to `?userId=<new-id>` or restart the mock server to receive a fresh `startingBalance`.
