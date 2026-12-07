@@ -292,6 +292,10 @@ interface DecimalParts {
   readonly scale: number;
 }
 
+function pow10(exponent: number): bigint {
+  return BigInt(`1${"0".repeat(exponent)}`);
+}
+
 function parseDecimal(value: number): DecimalParts {
   const raw = value.toString();
   const sign: -1 | 1 = raw.startsWith("-") ? -1 : 1;
@@ -302,7 +306,7 @@ function parseDecimal(value: number): DecimalParts {
   let digits = BigInt(`${intPart}${fracPart}` || "0");
   let scale = fracPart.length - exp;
   if (scale < 0) {
-    digits *= 10n ** BigInt(-scale);
+    digits *= pow10(-scale);
     scale = 0;
   }
   return { sign, digits, scale };
@@ -324,9 +328,9 @@ export function computeProjectedPayout(
 
   let cents: bigint;
   if (scale <= 2) {
-    cents = product * 10n ** BigInt(2 - scale);
+    cents = product * pow10(2 - scale);
   } else {
-    const divisor = 10n ** BigInt(scale - 2);
+    const divisor = pow10(scale - 2);
     const remainder = product % divisor;
     cents = product / divisor + (remainder * 2n >= divisor ? 1n : 0n);
   }

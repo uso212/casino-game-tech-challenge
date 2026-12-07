@@ -1,17 +1,17 @@
-# Graph Report - casino-game-tech-challenge  (2026-12-06)
+# Graph Report - casino-game-tech-challenge  (2026-12-07)
 
 ## Corpus Check
-- 232 files · ~144,613 words
+- 261 files · ~165,588 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 2 file(s) not represented in the graph (top: (none) 2)
 
 ## Summary
-- 1831 nodes · 3560 edges · 150 communities (120 shown, 30 thin omitted)
-- Extraction: 90% EXTRACTED · 10% INFERRED · 0% AMBIGUOUS · INFERRED: 368 edges (avg confidence: 0.93)
+- 2141 nodes · 3997 edges · 175 communities (142 shown, 33 thin omitted)
+- Extraction: 91% EXTRACTED · 9% INFERRED · 0% AMBIGUOUS · INFERRED: 342 edges (avg confidence: 0.94)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `ce8a55b6`
+- Built from commit: `5990b0b6`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -19,10 +19,10 @@
 - write_json
 - orca_store.py
 - package.json
-- CompositionRoot.ts
+- PixiCoinPresenter.ts
 - orca_dispatch.py
 - orca_worker_runner.py
-- json
+- check_model_updates.py
 - Orca Multi-Agent Orchestration Protocol
 - orca_common.py
 - Orca Multi-Agent Orchestrator Hook
@@ -30,8 +30,8 @@
 - orca_liveness.py
 - properties
 - BrowserWebSocketPort
-- DeliveryRecord
-- orca_scheduler.py
+- orca_budget.py
+- orca_scope_check.py
 - orca_json
 - compilerOptions
 - wait_agent_turn
@@ -47,7 +47,7 @@
 - AudioPort
 - Repository Guidelines
 - Skill Authoring
-- parseServerMessage
+- R1j: Fresh Independent PR Review (PR #2, branch `feat/m1-vertical-slice`, base `main`, head `be1dea3`)
 - challenge-log
 - pixi-coin-presenter.test.ts
 - PixiJS & Vite Web Optimization
@@ -58,7 +58,7 @@
 - ClientMessage
 - Delivery and records (runtime internals)
 - PixiJS + GSAP Animation & Skip Control
-- reducer.ts
+- CompositionRoot.ts
 - orca_cleanup.sh script
 - orca_dispatch.sh script
 - orca_frontier_intake.sh script
@@ -75,36 +75,36 @@
 - CompositionRoot
 - HtmlCoinflipControls
 - PixiStage
-- orca_visual_qa.py
+- json
 - orca_ops.py
-- TextPresenter
+- R1f: Fresh Independent PR Review (PR #2, branch `feat/m1-vertical-slice`, base `main`, head `c88d8f5`)
 - <Task Name> — Final Report
 - HtmlLoadingBar
-- Decisions Log
+- orca_placement.py
 - Requirement to review against
 - Operational Workflow
 - orca_mail.py
 - Run Governance
 - Web Playable Tests (Vitest + Playwright)
 - Software-factory flow (feature branches, PRs, independent review)
-- ports.ts
+- orca_worker_start.py
 - Software-factory flow (feature branches, PRs, independent review)
-- SocketPort
-- validators.ts
+- test_orchestration_assertions.py
+- roundReducer
 - Skill Authoring
 - Plan: coin-flip client M0-M5 (awaiting approval)
 - Web playable verification flow (Mode 2)
 - Web playable verification flow (Mode 2)
 - terminals
 - F0 / M0: baseline and contracts (branch `feat/m0-baseline`)
-- F1 Fix 2: Root-Cause Fix for R1b Findings on `feat/m1-vertical-slice`
+- _invoke_worker_with_fallback
 - T0c_tester_spec.md
-- createStorageStub
+- vitest
 - R0: independent PR review (PR #1, branch `feat/m0-baseline`, base `main`)
 - R0c: independent PR review (PR #1, branch `feat/m0-baseline`, base `main`)
 - Requirement to review against
 - Requirement to review against
-- Requirement to review against
+- orca_wave_guard.py
 - R2: Fresh Independent PR Review (PR #3, branch `feat/m2-recovery`, base `main`, head `78ce2ca`)
 - R2b: Fresh Independent PR Review (PR #3, branch `feat/m2-recovery`, base `main`, head `ed775f9`)
 - R4: Fresh Independent PR Review (PR #5, branch `feat/m4-e2e-perf`, base `main`, head `f814479`)
@@ -121,7 +121,7 @@
 - F1 Fix 11: Address R1k Findings on `feat/m1-vertical-slice`
 - F1 Fix 4: Address R1d Findings on `feat/m1-vertical-slice`
 - F2 Fix 1: Address R2 Findings on `feat/m2-recovery`
-- F3 Fix 1: Address R3 Findings on `feat/m3-presentation`
+- First-Flip Audio Fallback, Tier Bet Chips & PERFORMANCE.md — Final Report
 - R0b_review_spec.md
 - R5: Fresh Independent PR #6 Review + Visual QA (`docs/m5-deliverables` at `41a3637`)
 - T1: Independent Tester for F1 (`feat/m1-vertical-slice`)
@@ -143,80 +143,104 @@
 - T3b: Independent Tester Re-run for F3 (`feat/m3-presentation` at `513e5e8`)
 - T4: Independent Tester for F4 (`feat/m4-e2e-perf` at `9960948`)
 - T5: Final Independent Combined Tester Rerun (`docs/m5-deliverables` at `41a3637`)
-- W2: M2 Recovery, Heartbeat, Jittered Reconnect & Drop-Window Verification (`feat/m2-recovery`)
+- Game-Feel, Mobile Layout & Bug-Fix — Final Report
 - W4: M4 Playwright E2E Suite, Throttled Traces & Measured Perf Fix (`feat/m4-e2e-perf`)
 - W5: M5 Deliverables (`docs/m5-deliverables`)
-- makeStubElement
-- StubElement
+- subprocess
+- scripts
 - Delivery and records (runtime internals)
 - PixiJS + GSAP Animation & Skip Control
 - D2: M2 Challenge Log & Open PR (`feat/m2-recovery`)
 - D3: M3 Challenge Log & Open PR (`feat/m3-presentation`)
 - D4: M4 Challenge Log & Open PR (`feat/m4-e2e-perf`)
-- F1 Fix 6: Address R1f Findings on `feat/m1-vertical-slice`
+- orca_pr_cleanup.py
 - revision_web_project_cleanup.md
 - revision_solution_alignment.md
 - revision_deterministic_cli_tests.md
 - revision_mock_server_reference.md
 - revision_orchestration_guide_cleanup.md
 - revision_solution_plan_update.md
+- Coin Flip — Game-Feel, Mobile Layout & Bug-Fix Plan
+- PrAndCleanupAndReportTest
+- Audio First-Flip Fix, Tier Bet Chips & PERFORMANCE.md — Software-Factory Plan (Mode 2)
+- Task: `layout-ui-hud` (Full-Screen Mobile-First Layout, HUD & Balance/Payout Tweens)
+- Task: `reducer-composition-fix` (Tab-Switch Expired-Quote Fix, Audio Wiring & Unit Tests)
+- Task: `docs-known-gaps` (Document Zero/Insufficient Balance Gap in `KNOWN_GAPS.md`)
+- Task: `e2e-perf-verify` (Full Verification, E2E Specs, Cold-Load Perf & Browser Screenshots)
+- Task: `audio-and-bet-chips` (Implementer — `feat/audio-and-bet-chips`)
+- Revision: Align Mock Server Start Command in README
+- Game-Feel, Mobile Layout & Bug-Fix Orchestration Plan (Mode 2)
+- Task: `tester-feature` (Tester on `MSI Jona` — `feat/audio-and-bet-chips`)
+- Task: `docs-perf-and-logs` (Docs + Open PR — `feat/audio-and-bet-chips`)
+- _UsageLimitExhausted
+- R1k: Fresh Independent PR Review (PR #2, branch `feat/m1-vertical-slice`, base `main`, head `d3e3ecc`)
+- Task: `tester-fix2` (Tester Re-Verify + P2 E2E Isolation on `MSI Jona` — `feat/audio-and-bet-chips`)
+- Task: `reviewer-pr8-b` (Fresh-Context Reviewer on `MSI Jona` — Read-Only)
+- Task: `reviewer-pr8-c` (Fresh-Context Reviewer on `MSI Jona` — Read-Only)
+- Task: `reviewer-pr8` (Fresh-Context Reviewer on `MSI Jona` — Read-Only)
+- Task: `reviewer-pr` (Fresh-Context Reviewer on `MSI Jona` — Read-Only)
+- FakeWebSocket
+- _tail_excerpt
+- D1: M1 Challenge Logs & Open PR (`feat/m1-vertical-slice`)
+- MockSocketSession
+- _model_encodes_effort
 
 ## God Nodes (most connected - your core abstractions)
-1. `PixiCoinPresenter` - 43 edges
-2. `CompositionRoot` - 42 edges
-3. `roundReducer()` - 37 edges
-4. `load_json()` - 33 edges
-5. `write_json()` - 32 edges
-6. `BrowserWebSocketPort` - 32 edges
-7. `HtmlCoinflipControls` - 32 edges
-8. `main()` - 27 edges
-9. `PixiSoundAdapter` - 27 edges
-10. `SessionStorageAdapter` - 26 edges
+1. `load_json()` - 42 edges
+2. `PixiCoinPresenter` - 38 edges
+3. `CompositionRoot` - 37 edges
+4. `roundReducer()` - 36 edges
+5. `write_json()` - 33 edges
+6. `find_repo_root()` - 31 edges
+7. `HtmlCoinflipControls` - 31 edges
+8. `BrowserWebSocketPort` - 31 edges
+9. `main()` - 29 edges
+10. `PixiSoundAdapter` - 26 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `4. Tests & Challenge Log` --references--> `CompositionRoot`  [INFERRED]
-  .orca/tasks/F1_fix2_spec.md → src/app/CompositionRoot.ts
-- `Requirements (`plan/SOLUTION.md` sections 1 & 2 M2)` --references--> `CompositionRoot`  [INFERRED]
-  .orca/tasks/W2_recovery_spec.md → src/app/CompositionRoot.ts
-- `Scope` --references--> `RoundPhase`  [INFERRED]
-  .orca/tasks/R5b_final_spec.md → src/contracts/round.ts
-- `D-06 Pure TS Contracts, Reducer Signature, Closed Timers, and Generation Fencing` --references--> `RoundTimerId`  [INFERRED]
-  DECISIONS.md → src/contracts/round.ts
 - `AI-11 Independent Review R1d Rejection and In-Flight Quote / Post-Ack / Error-Path Fixes` --references--> `issueQuote()`  [INFERRED]
   AI_LOG.md → src/domain/reducer.ts
+- `AI-14 Independent Review R1g Rejection and Handshake / Disconnect-Budget / Quote-Queue Fixes` --references--> `issueQuote()`  [INFERRED]
+  AI_LOG.md → src/domain/reducer.ts
+- `Findings to fix (2 major)` --references--> `issueQuote()`  [INFERRED]
+  .orca/tasks/F1_fix4_spec.md → src/domain/reducer.ts
+- `AI-15 Independent Review R1h Rejection and Quote-Retry / Uncorrelated-Error-Fencing / Reprice-Snapshot Fixes` --references--> `escalateToResume()`  [INFERRED]
+  AI_LOG.md → src/domain/reducer.ts
+- `Requirement to review against` --references--> `PixiSoundAdapter`  [INFERRED]
+  .orca/tasks/R4_review_spec.md → src/engine/audio/PixiSoundAdapter.ts
 
 ## Import Cycles
 - None detected.
 
-## Communities (150 total, 30 thin omitted)
+## Communities (175 total, 33 thin omitted)
 
 ### Community 0 - "write_json"
-Cohesion: 0.14
-Nodes (23): _child_ids(), _close_tabs(), _delete_prompts(), _kill_all(), main(), _prompt_paths(), _remove_legacy_worktree(), close_recorded_terminals() (+15 more)
+Cohesion: 0.16
+Nodes (21): capture_baseline(), _child_ids(), _close_tabs(), _delete_prompts(), _host_snapshot(), _kill_all(), main(), _open_pr_branches() (+13 more)
 
 ### Community 1 - "orca_store.py"
-Cohesion: 0.13
-Nodes (21): resolution(), _db(), ensure_gate(), find_done(), get_gate(), get_task(), last_message_id(), list_tasks() (+13 more)
+Cohesion: 0.14
+Nodes (20): resolution(), _db(), ensure_gate(), find_done(), get_gate(), get_task(), last_message_id(), list_tasks() (+12 more)
 
 ### Community 2 - "package.json"
-Cohesion: 0.06
-Nodes (35): dependencies, gsap@^3.15.0, pixi.js@^8.23.0, @pixi/sound@^6.0.2, devDependencies, oxfmt@^0.75.0, oxlint@^1.90.0, @playwright/test@^1.65.2 (+27 more)
-
-### Community 3 - "CompositionRoot.ts"
 Cohesion: 0.11
-Nodes (13): pixi.js, REPLY_TYPES, RequestContext, TERMINAL_CLOSE_CODES, ActiveFlip, CoinVisualState, PixiCoinPresenterOptions, PooledParticle (+5 more)
+Nodes (23): dependencies, gsap@^3.15.0, pixi.js@^8.23.0, @pixi/sound@^6.0.2, devDependencies, oxfmt@^0.75.0, oxlint@^1.90.0, @playwright/test@^1.65.2 (+15 more)
+
+### Community 3 - "PixiCoinPresenter.ts"
+Cohesion: 0.14
+Nodes (5): ActiveFlip, CoinVisualState, PixiCoinPresenterOptions, PooledParticle, VisualStateController
 
 ### Community 4 - "orca_dispatch.py"
 Cohesion: 0.10
-Nodes (22): check_typesafe_sdk(), domain_for_role(), is_blender_role(), prompt_digest(), reason_label(), routing_config(), spawn_detached(), _assemble_child() (+14 more)
+Nodes (24): check_typesafe_sdk(), domain_for_role(), is_blender_role(), main_project_worktree_id(), reason_label(), require_primary_checkout(), spawn_detached(), _assemble_child() (+16 more)
 
 ### Community 5 - "orca_worker_runner.py"
-Cohesion: 0.09
-Nodes (28): command_argv(), _extract_model_and_effort(), _model_encodes_effort(), next_provider_fallback(), _normalize_provider(), provider_fallbacks_config(), resolve_cli_command(), route_equivalence_row() (+20 more)
+Cohesion: 0.11
+Nodes (20): changes_since(), checkout_snapshot(), command_argv(), resolve_cli_command(), _record_unattributed(), _build_repair_prompt(), _build_worker_prompt(), _checkout_changed() (+12 more)
 
-### Community 6 - "json"
-Cohesion: 0.05
-Nodes (50): _codex_catalog(), collect_snapshot(), configured_models(), evaluate_updates(), fetch_agy_models(), fetch_claude_version(), fetch_codex_catalog(), fetch_codex_models() (+42 more)
+### Community 6 - "check_model_updates.py"
+Cohesion: 0.17
+Nodes (14): _codex_catalog(), collect_snapshot(), configured_models(), evaluate_updates(), fetch_agy_models(), fetch_claude_version(), fetch_codex_catalog(), fetch_codex_models() (+6 more)
 
 ### Community 7 - "Orca Multi-Agent Orchestration Protocol"
 Cohesion: 0.05
@@ -224,7 +248,7 @@ Nodes (38): 1. Host & Pairing Discovery, 2. Remote Targeting Rules (`--on` vs `-
 
 ### Community 8 - "orca_common.py"
 Cohesion: 0.06
-Nodes (38): agent_shell_command(), _argv_length(), build_cli_argv(), can_observe(), changes_since(), checkout_snapshot(), visit(), collect_implementation_changes() (+30 more)
+Nodes (38): _agent_exit_code(), agent_shell_command(), _argv_length(), build_cli_argv(), can_observe(), visit(), collect_implementation_changes(), completion_footer() (+30 more)
 
 ### Community 9 - "Orca Multi-Agent Orchestrator Hook"
 Cohesion: 0.08
@@ -236,19 +260,23 @@ Nodes (21): Audit Checklist During an Edit, Current-State Fidelity & Stale Infor
 
 ### Community 11 - "orca_liveness.py"
 Cohesion: 0.09
-Nodes (15): _agent_actively_working(), detect_usage_limit(), _extract_reset_time(), _is_non_runtime_line(), _is_quoted_span(), _tail_excerpt(), terminal_closed(), _terminal_tail() (+7 more)
+Nodes (14): _agent_actively_working(), assert_handoff_clean_and_pushed(), detect_usage_limit(), _extract_reset_time(), _is_non_runtime_line(), _is_quoted_span(), terminal_closed(), _terminal_tail() (+6 more)
 
 ### Community 12 - "properties"
 Cohesion: 0.09
 Nodes (22): minLength, type, items, type, type, type, properties, attempt_id (+14 more)
 
 ### Community 13 - "BrowserWebSocketPort"
-Cohesion: 0.06
-Nodes (24): Reuse Example: Adding `features/dice/`, D-02 Architecture for 1–10k Concurrent Users & Multi-Load Resilience, How, R1: Independent PR Review (PR #2, branch `feat/m1-vertical-slice`, base `main`), Report, Requirement to review against, How, R1h: Fresh Independent PR Review (PR #2, branch `feat/m1-vertical-slice`, base `main`, head `4fb7df8`) (+16 more)
+Cohesion: 0.05
+Nodes (45): D-02 Architecture for 1–10k Concurrent Users & Multi-Load Resilience, How, R1: Independent PR Review (PR #2, branch `feat/m1-vertical-slice`, base `main`), Report, Requirement to review against, How, R1b: Fresh Independent PR Review (PR #2, branch `feat/m1-vertical-slice`, base `main`, head `16cb884`), Report (+37 more)
 
-### Community 15 - "orca_scheduler.py"
-Cohesion: 0.13
-Nodes (8): Batch, _glob_regex(), _norm(), owns_match(), owns_overlap(), _static_prefix(), validate_dag(), visit()
+### Community 14 - "orca_budget.py"
+Cohesion: 0.21
+Nodes (14): check_budget_freshness(), _clean_percent(), cmd_auto_reset(), cmd_check(), cmd_refresh(), cmd_set(), cmd_show(), cmd_use_reset() (+6 more)
+
+### Community 15 - "orca_scope_check.py"
+Cohesion: 0.08
+Nodes (21): git_lines(), create_pr_with_reviewer_fallback(), find_existing_pr(), _gh_login(), main(), _run(), verify_rebased_on_base(), verify_test_report() (+13 more)
 
 ### Community 16 - "orca_json"
 Cohesion: 0.22
@@ -259,8 +287,8 @@ Cohesion: 0.09
 Nodes (20): compilerOptions, allowImportingTsExtensions, isolatedModules, lib, module, moduleDetection, moduleResolution, noEmit (+12 more)
 
 ### Community 18 - "wait_agent_turn"
-Cohesion: 0.17
-Nodes (13): _agent_exit_code(), _mailbox_call(), _outcome(), read_terminal_transcript(), _tab_reusable(), wait_agent_tab(), wait_agent_turn(), escalate_suspected() (+5 more)
+Cohesion: 0.23
+Nodes (10): _mailbox_call(), _outcome(), read_completion_receipt(), wait_agent_turn(), escalate_suspected(), from_receipt(), note_warning(), receipt() (+2 more)
 
 ### Community 19 - "<Task Name> — Final Report"
 Cohesion: 0.12
@@ -271,8 +299,8 @@ Cohesion: 0.15
 Nodes (12): 1. Extract Intent, 2. Query the Graph, 2a. Shape the Query (cheap and precise), 3. Context Ingestion over Grep, 4. Permitted Grep Fallbacks, 5. Keep Graph in Sync, After pulling changes from another computer, Graphify Intent Routing (+4 more)
 
 ### Community 21 - ".subscribe"
-Cohesion: 0.08
-Nodes (21): 1. Layered Module Graph (Acyclic DAG), 2. Authoritative Boundary & Patterns, PixiJS & TypeScript Architecture, AI-03 Alignment of SOLUTION.md and pixi-architecture Skill, 1. Layered Module Graph (Acyclic DAG), 2. Authoritative Boundary & Patterns, PixiJS & TypeScript Architecture, D-04 Unified Module Topology, Pattern Split & PixiJS v8 Async Init Guard (+13 more)
+Cohesion: 0.05
+Nodes (38): 1. Layered Module Graph (Acyclic DAG), 2. Authoritative Boundary & Patterns, PixiJS & TypeScript Architecture, AI-03 Alignment of SOLUTION.md and pixi-architecture Skill, AI-04 Independent Review R0 of Fixer's First Contract Draft, 1. Layered Module Graph (Acyclic DAG), 2. Authoritative Boundary & Patterns, PixiJS & TypeScript Architecture (+30 more)
 
 ### Community 22 - "Run Governance (Lessons from the Custom Levels Run)"
 Cohesion: 0.18
@@ -291,16 +319,16 @@ Cohesion: 0.18
 Nodes (9): Applies When, Reporting, Tiers, Verification Gate (Web Playable), Commands, Core Rules, Playwright Playable Checklist, Verification Gate (+1 more)
 
 ### Community 26 - "roundReducer"
-Cohesion: 0.08
-Nodes (30): AI-09 Independent Review R1b Rejection and Root-Cause Purity/Fencing Fix, AI-17 Independent Review R1j Rejection and Welcome-Fence / Uncorrelated-Requesting-Error Fixes, F1 Fix 10: Address R1j Findings on `feat/m1-vertical-slice`, Findings to fix (2 major), Verification & Hand-in, F1 Fix 12: Address R1l Findings on `feat/m1-vertical-slice`, Findings to fix (2 major, 1 minor), Verification & Hand-in (+22 more)
+Cohesion: 0.07
+Nodes (32): AI-09 Independent Review R1b Rejection and Root-Cause Purity/Fencing Fix, AI-17 Independent Review R1j Rejection and Welcome-Fence / Uncorrelated-Requesting-Error Fixes, Deliverables, F1 Fix 10: Address R1j Findings on `feat/m1-vertical-slice`, Findings to fix (2 major), Verification & Hand-in, 1. `src/contracts/round.ts` (+ `tests/unit/contracts-walkthrough.test.ts` if non-optional), 2. `src/domain/reducer.ts` (+24 more)
 
 ### Community 27 - "cold-load.mjs"
 Cohesion: 0.09
 Nodes (25): DIST_DIR, getCommitSha(), gzipSizeForPath(), main(), median(), parseArgs(), PORT, PROBE_PATH (+17 more)
 
 ### Community 28 - "AudioPort"
-Cohesion: 0.10
-Nodes (17): AI-22 Independent Review R5 Rejection and M5 Deliverable Doc Fixes, Architecture, Module Seams & Data Flow, Pattern-to-File Mapping, F5 Fix 1: Address R5 Doc Findings on `docs/m5-deliverables`, Findings to fix (all 7 major, 1 minor), Verification & Hand-in, CompositionRootOptions (+9 more)
+Cohesion: 0.08
+Nodes (16): AI-22 Independent Review R5 Rejection and M5 Deliverable Doc Fixes, Architecture, Module Seams & Data Flow, Pattern-to-File Mapping, Reuse Example: Adding `features/dice/`, F5 Fix 1: Address R5 Doc Findings on `docs/m5-deliverables`, Findings to fix (all 7 major, 1 minor), Verification & Hand-in (+8 more)
 
 ### Community 29 - "Repository Guidelines"
 Cohesion: 0.25
@@ -310,9 +338,9 @@ Nodes (7): Build, Test, and Development Commands, Coding Style & Naming Conventi
 Cohesion: 0.25
 Nodes (7): 1. Trigger & Context Hygiene, 2. Game-Agnostic Portability, 3. Cross-Tool & Multi-Machine Portability, 4. Package `Skills~/` Sync, 5. Verification Checklist, Scope Boundary (No Conflict with `documentation-authoring`), Skill Authoring
 
-### Community 31 - "parseServerMessage"
-Cohesion: 0.07
-Nodes (26): F1 Fix 5: Address R1e Findings on `feat/m1-vertical-slice`, Findings to fix (2 major, 1 minor), Verification & Hand-in, How, R1b: Fresh Independent PR Review (PR #2, branch `feat/m1-vertical-slice`, base `main`, head `16cb884`), Report, Requirement to review against, How (+18 more)
+### Community 31 - "R1j: Fresh Independent PR Review (PR #2, branch `feat/m1-vertical-slice`, base `main`, head `be1dea3`)"
+Cohesion: 0.50
+Nodes (3): How, R1j: Fresh Independent PR Review (PR #2, branch `feat/m1-vertical-slice`, base `main`, head `be1dea3`), Report
 
 ### Community 32 - "challenge-log"
 Cohesion: 0.50
@@ -343,76 +371,76 @@ Cohesion: 0.50
 Nodes (3): printWidth, $schema, sortImports
 
 ### Community 39 - "ClientMessage"
-Cohesion: 0.18
-Nodes (9): @playwright/test, ClientMessage, ServerMessage, assertLayoutInvariants(), attachErrorListeners(), buildDefaultReply(), installMockSocket(), MockMessageHandler (+1 more)
+Cohesion: 0.22
+Nodes (6): @playwright/test, assertLayoutInvariants(), attachErrorListeners(), buildDefaultReply(), installMockSocket(), MockMessageHandler
 
-### Community 42 - "reducer.ts"
-Cohesion: 0.14
-Nodes (18): Deliverables, 1. `src/contracts/round.ts` (+ `tests/unit/contracts-walkthrough.test.ts` if non-optional), Findings to fix (2 major), vitest, CoinPick, Effect, RoundEvent, RoundState (+10 more)
+### Community 42 - "CompositionRoot.ts"
+Cohesion: 0.08
+Nodes (6): CompositionRootOptions, computeBackoffDelayMs(), REPLY_TYPES, RequestContext, TERMINAL_CLOSE_CODES, amount
 
 ### Community 53 - "Coinflip — Casino Game Tech Challenge"
-Cohesion: 0.15
-Nodes (10): Known Gaps, Baseline vs. M4 (Deferred `@pixi/sound`), Measurement Environment & Throttle Settings, Performance, Verification Scope, Coinflip — Casino Game Tech Challenge, Credits & Verification Note, Quick Start (≤ 5 Commands) (+2 more)
+Cohesion: 0.14
+Nodes (11): Known Gaps, Baseline vs. M4 (Deferred `@pixi/sound`), Measurement Environment & Throttle Settings, Performance, Post-Game-Feel & Polish, Verification Scope, Coinflip — Casino Game Tech Challenge, Credits & Verification Note (+3 more)
 
 ### Community 56 - ".claude/skills/documentation-authoring/SKILL.md"
 Cohesion: 0.08
 Nodes (21): Audit Checklist During an Edit, Current-State Fidelity & Stale Information Purging, Current-State Rule, The Stale Information Purge, What Qualifies as Stale Information?, Modular Sub-Files (Max Depth = 1), Sub-File Design Principles, The Depth-1 Architecture Rule (+13 more)
 
 ### Community 57 - "PixiSoundAdapter"
-Cohesion: 0.13
-Nodes (10): CUE_SPECS, CueSpec, getAudioContextConstructor(), PixiSoundAdapter, PixiSoundAdapterOptions, readPersistedMute(), SfxCue, synthesizeCueBuffer() (+2 more)
+Cohesion: 0.11
+Nodes (12): AI-21 Independent Review R3 Rejection and `stageReady`, Portrait Arc, Resize, Turbo Target, Audio Unlock, and Lockfile Fixes, CUE_SPECS, CueSpec, getAudioContextConstructor(), isSfxCue(), PixiSoundAdapter, PixiSoundAdapterOptions, PRELOADED_CUES (+4 more)
 
 ### Community 58 - "contracts/index.ts"
-Cohesion: 0.15
-Nodes (16): Entries to add (use the next free IDs), Finish, PresentationHandle, PresentFlipOptions, ProtocolErrorCode, RoundDto, ServerCloseCode, ServerPush (+8 more)
+Cohesion: 0.10
+Nodes (28): Entries to add (use the next free IDs), Finish, ConnectionIntent, PresentationHandle, PresentFlipOptions, SocketCloseInfo, SocketConnectOptions, SocketOpenInfo (+20 more)
 
 ### Community 59 - "composition-root.test.ts"
 Cohesion: 0.09
 Nodes (6): createStorageStub(), FakeWebSocket, renderedStates, sendQuote(), sendWelcome(), setupEnvironment()
 
 ### Community 60 - "orca_frontier_intake.py"
-Cohesion: 0.17
-Nodes (14): current_branch(), delivery_path(), frontier_route_command(), load_json(), native_agent_argv(), rename_terminal(), unsettled_deliveries(), _build_frontier_prompt() (+6 more)
+Cohesion: 0.12
+Nodes (20): create_agent_tab(), current_branch(), file_lock(), frontier_route_command(), load_json(), native_agent_argv(), open_native_agent(), record_terminal() (+12 more)
 
 ### Community 61 - "orca_typesafe_router.py"
-Cohesion: 0.14
-Nodes (16): get_api_key(), implementation_worker_keys(), review_choice_criteria(), route_description(), worker_choice_criteria(), decisions_from_jev(), _fallback(), _find_repo_root() (+8 more)
+Cohesion: 0.17
+Nodes (14): get_api_key(), implementation_worker_keys(), review_choice_criteria(), route_description(), routing_config(), worker_choice_criteria(), decisions_from_jev(), _fallback() (+6 more)
 
 ### Community 62 - "CompositionRoot"
-Cohesion: 0.21
-Nodes (5): F1 Fix 1: Address R1 Findings on `feat/m1-vertical-slice`, Findings to fix (all 1 blocker, 2 major, 4 minor), Verification & Hand-in, CompositionRoot, computeBackoffDelayMs()
+Cohesion: 0.06
+Nodes (35): 10. Finish Clean, 11. Left from Older Sessions (Not Touched), 12. Evidence, 1. Summary, 2. Requirements Checklist, 3. Tasks, 4. Changes by Area, 5. Flags and Switches (+27 more)
 
 ### Community 63 - "HtmlCoinflipControls"
-Cohesion: 0.11
-Nodes (19): AI-01 CSS Coin Fallback Proposal Rejected in Favor of Mandatory PixiJS, AI-02 Round 2 Planning Rejections (Audio Gate, Missed-Pings Rule, +π Formula, Event Bus), AI-05 Second Independent Review R0b of Contracts & Cold-Load Trace, AI-06 Fixer's `npm ci` Lockfile Failure Report Rejected as Repo Bug, AI-07 Model Fallback from Claude via `agy` to Hydrogen, AI-08 Independent Review R1 Rejection and Fixes on `feat/m1-vertical-slice`, AI-10 Independent Review R1c Rejection and Single-Flight Quote / `QUOTE_EXPIRED` Fixes, AI-11 Independent Review R1d Rejection and In-Flight Quote / Post-Ack / Error-Path Fixes (+11 more)
+Cohesion: 0.09
+Nodes (23): AI-01 CSS Coin Fallback Proposal Rejected in Favor of Mandatory PixiJS, AI-02 Round 2 Planning Rejections (Audio Gate, Missed-Pings Rule, +π Formula, Event Bus), AI-05 Second Independent Review R0b of Contracts & Cold-Load Trace, AI-06 Fixer's `npm ci` Lockfile Failure Report Rejected as Repo Bug, AI-07 Model Fallback from Claude via `agy` to Hydrogen, AI-08 Independent Review R1 Rejection and Fixes on `feat/m1-vertical-slice`, AI-10 Independent Review R1c Rejection and Single-Flight Quote / `QUOTE_EXPIRED` Fixes, AI-11 Independent Review R1d Rejection and In-Flight Quote / Post-Ack / Error-Path Fixes (+15 more)
 
 ### Community 64 - "PixiStage"
 Cohesion: 0.11
-Nodes (12): Done, Goal, Important context, In progress, Next steps, Exact W3a API to import, Owned files (DO NOT touch `src/engine/pixi/`, `src/features/coinflip/PixiCoinPresenter.ts`, `src/domain/`, `src/contracts/`, or `.md` files), Verification & Hand-in (+4 more)
+Nodes (9): D-12 M3 PixiJS Coin Presentation, First-Gesture Audio, Loading Bar, and Responsive Layout, Objective, Owned Files (edit ONLY these files), Requirements, Task: `pixi-audio-feel` (Procedural Pixi Background, Coin FX, Visible Turbo & Audio Cues), Tier 0 Verification & Hand-in, Merge `origin/main` into `feat/m3-presentation` (resolve M2 + M3 integration), Tasks (+1 more)
 
-### Community 65 - "orca_visual_qa.py"
-Cohesion: 0.18
-Nodes (13): find_repo_root(), render_task_context(), validate_schema(), main(), review_task(), read_verdict(), build_visual_prompt(), _clip() (+5 more)
+### Community 65 - "json"
+Cohesion: 0.11
+Nodes (22): find_repo_root(), render_task_context(), validate_schema(), main(), main(), extract_evidence_paths(), main(), _norm_heading() (+14 more)
 
 ### Community 66 - "orca_ops.py"
 Cohesion: 0.25
 Nodes (15): close_terminal(), liveness_config(), _age(), cmd_answer(), cmd_gates(), cmd_inbox(), cmd_release(), cmd_resolve() (+7 more)
 
-### Community 67 - "TextPresenter"
-Cohesion: 0.11
-Nodes (12): D1: M1 Challenge Logs & Open PR (`feat/m1-vertical-slice`), Tasks, How, R1e: Fresh Independent PR Review (PR #2, branch `feat/m1-vertical-slice`, base `main`, head `f772a96`), Report, Requirement to review against, How, R1f: Fresh Independent PR Review (PR #2, branch `feat/m1-vertical-slice`, base `main`, head `c88d8f5`) (+4 more)
+### Community 67 - "R1f: Fresh Independent PR Review (PR #2, branch `feat/m1-vertical-slice`, base `main`, head `c88d8f5`)"
+Cohesion: 0.50
+Nodes (3): How, R1f: Fresh Independent PR Review (PR #2, branch `feat/m1-vertical-slice`, base `main`, head `c88d8f5`), Report
 
 ### Community 68 - "<Task Name> — Final Report"
 Cohesion: 0.12
 Nodes (15): 1. Summary, 2. Requirements Checklist, 3. Gaps Found & Fixed, 4. Autonomous Decisions, 5. What Went Wrong, 6. Self-Improvement: Skill, Script, Token & Performance Updates, 7. Verification & Evidence, <Task Name> — Final Report (+7 more)
 
 ### Community 69 - "HtmlLoadingBar"
-Cohesion: 0.21
-Nodes (4): AI-21 Independent Review R3 Rejection and `stageReady`, Portrait Arc, Resize, Turbo Target, Audio Unlock, and Lockfile Fixes, D-12 M3 PixiJS Coin Presentation, First-Gesture Audio, Loading Bar, and Responsive Layout, Requirements (`plan/SOLUTION.md` sections 1 & 2 M3), HtmlLoadingBar
+Cohesion: 0.14
+Nodes (9): F3 Fix 1: Address R3 Findings on `feat/m3-presentation`, Findings to fix (2 major, 4 minor), Verification & Hand-in, Exact W3a API to import, Owned files (DO NOT touch `src/engine/pixi/`, `src/features/coinflip/PixiCoinPresenter.ts`, `src/domain/`, `src/contracts/`, or `.md` files), Requirements (`plan/SOLUTION.md` sections 1 & 2 M3), Verification & Hand-in, W3b: M3 Audio, Loading Bar, Responsive CSS & Presenter Wiring (`feat/m3-presentation`) (+1 more)
 
-### Community 70 - "Decisions Log"
-Cohesion: 0.13
-Nodes (13): AI-04 Independent Review R0 of Fixer's First Contract Draft, D-01 PixiJS v8 as Mandatory Rendering Engine, D-03 Deterministic Testing & Token-Efficient CLI Automation, D-05 Prune `@pixi/ui` Alongside Heavy Pixi Add-ons; HTML/CSS Controls, D-06 Pure TS Contracts, Reducer Signature, Closed Timers, and Generation Fencing, D-07 Distinct `RESUME` / `TAKEOVER` Intents and Token-Fenced `SKIP_PLAYBACK`, D-08 Cold-Load Measurement Method and Mock Probe Coverage, D-09 Contracts Review Gate with Walkthrough Test (+5 more)
+### Community 70 - "orca_placement.py"
+Cohesion: 0.18
+Nodes (16): _active_counts_from_orca(), cmd_cleanup(), cmd_plan(), cmd_select(), existing_ancestor(), load_config(), load_full_config(), main() (+8 more)
 
 ### Community 71 - "Requirement to review against"
 Cohesion: 0.13
@@ -423,7 +451,7 @@ Cohesion: 0.15
 Nodes (12): 1. Extract Intent, 2. Query the Graph, 2a. Shape the Query (cheap and precise), 3. Context Ingestion over Grep, 4. Permitted Grep Fallbacks, 5. Keep Graph in Sync, After pulling changes from another computer, Graphify Intent Routing (+4 more)
 
 ### Community 73 - "orca_mail.py"
-Cohesion: 0.35
+Cohesion: 0.38
 Nodes (8): _atomic_write(), cmd_ask(), cmd_done(), cmd_heartbeat(), main(), _parent_of(), repo_root(), beat()
 
 ### Community 74 - "Run Governance"
@@ -438,21 +466,21 @@ Nodes (9): Applies When, Reporting, Tiers, Verification Gate (Web Playable), Com
 Cohesion: 0.20
 Nodes (9): Browser for tests, Claude workers, Dependencies and waves, Extra factory practices, Logs (challenge-log), Machine balance, Roles, Slicing: feature = branch = PR (+1 more)
 
-### Community 77 - "ports.ts"
-Cohesion: 0.33
-Nodes (5): ConnectionIntent, SocketCloseInfo, SocketConnectOptions, SocketOpenInfo, Unsubscribe
+### Community 77 - "orca_worker_start.py"
+Cohesion: 0.15
+Nodes (12): model_family(), verify_plan_approved(), _count_active_workers_on_host(), _derive_plan_task_id(), _eligible_other_family_has_budget(), _enforce_reviewer_isolation(), main(), _orca_result() (+4 more)
 
 ### Community 78 - "Software-factory flow (feature branches, PRs, independent review)"
 Cohesion: 0.20
 Nodes (9): Browser for tests, Claude workers, Dependencies and waves, Extra factory practices, Logs (challenge-log), Machine balance, Roles, Slicing: feature = branch = PR (+1 more)
 
-### Community 79 - "SocketPort"
-Cohesion: 0.20
-Nodes (4): F0 fix round 1 (branch `feat/m0-baseline`, PR #1), Findings to fix (scope: `src/contracts/**`, `src/app/CompositionRoot.ts`, `tests/unit/contracts-purity.test.ts`, and any file that must compile with them), Finish, SocketPort
+### Community 79 - "test_orchestration_assertions.py"
+Cohesion: 0.13
+Nodes (5): _git(), InFlightAssertionsTest, _init_git_repo(), PreLaunchAssertionsTest, WaveGuardAndPlacementTest
 
-### Community 80 - "validators.ts"
-Cohesion: 0.31
-Nodes (9): computeProjectedPayout(), DecimalParts, isCoinPick(), isFiniteNumber(), isNonEmptyString(), isRecord(), parseDecimal(), parseRoundDto() (+1 more)
+### Community 80 - "roundReducer"
+Cohesion: 0.09
+Nodes (33): AI-19 Independent Review R1l Rejection and Ack-Capture / Resumed-Welcome / Payout-Rounding Fixes, F1 Fix 12: Address R1l Findings on `feat/m1-vertical-slice`, Findings to fix (2 major, 1 minor), Verification & Hand-in, F1 Fix 5: Address R1e Findings on `feat/m1-vertical-slice`, Findings to fix (2 major, 1 minor), Verification & Hand-in, Integration with `src/domain/index.ts` (being built in parallel by W1a) (+25 more)
 
 ### Community 81 - "Skill Authoring"
 Cohesion: 0.25
@@ -471,20 +499,24 @@ Cohesion: 0.33
 Nodes (5): Batched Integration ("Merge Train"), Contract and start, Roles, Tiered Verification, Web playable verification flow (Mode 2)
 
 ### Community 85 - "terminals"
-Cohesion: 0.33
-Nodes (4): 6. Script & command reference, ask(), reusable_terminal(), terminals()
+Cohesion: 0.14
+Nodes (6): 6. Script & command reference, _Monitor, sample_running(), ask(), reusable_terminal(), terminals()
 
 ### Community 86 - "F0 / M0: baseline and contracts (branch `feat/m0-baseline`)"
 Cohesion: 0.33
 Nodes (5): Acceptance, F0 / M0: baseline and contracts (branch `feat/m0-baseline`), Finish, Scope (you own only these paths), Setup
 
-### Community 87 - "F1 Fix 2: Root-Cause Fix for R1b Findings on `feat/m1-vertical-slice`"
-Cohesion: 0.33
-Nodes (5): 2. `src/domain/reducer.ts`, 3. `src/app/CompositionRoot.ts`, 4. Tests & Challenge Log, F1 Fix 2: Root-Cause Fix for R1b Findings on `feat/m1-vertical-slice`, Verification & Hand-in
+### Community 87 - "_invoke_worker_with_fallback"
+Cohesion: 0.20
+Nodes (12): _extract_model_and_effort(), is_linked_git_worktree(), next_provider_fallback(), _normalize_provider(), provider_fallbacks_config(), route_equivalence_row(), route_family(), route_model_id() (+4 more)
 
 ### Community 88 - "T0c_tester_spec.md"
 Cohesion: 0.33
 Nodes (5): Check, Extra for fix round 2 (head 0499218), Extra for this round (fix commit 3cf8a6a), Finish, Setup (MSI)
+
+### Community 89 - "vitest"
+Cohesion: 0.15
+Nodes (4): vitest@^5.1.2, vitest, createStorageStub(), { mockSound, resetMockSound }
 
 ### Community 90 - "R0: independent PR review (PR #1, branch `feat/m0-baseline`, base `main`)"
 Cohesion: 0.40
@@ -495,16 +527,16 @@ Cohesion: 0.40
 Nodes (4): How, R0c: independent PR review (PR #1, branch `feat/m0-baseline`, base `main`), Report, Requirement to review against
 
 ### Community 92 - "Requirement to review against"
-Cohesion: 0.40
-Nodes (4): How, R1c: Fresh Independent PR Review (PR #2, branch `feat/m1-vertical-slice`, base `main`, head `c907a1a`), Report, Requirement to review against
+Cohesion: 0.50
+Nodes (3): How, R1c: Fresh Independent PR Review (PR #2, branch `feat/m1-vertical-slice`, base `main`, head `c907a1a`), Report
 
 ### Community 93 - "Requirement to review against"
-Cohesion: 0.40
-Nodes (4): How, R1i: Fresh Independent PR Review (PR #2, branch `feat/m1-vertical-slice`, base `main`, head `8909f37`), Report, Requirement to review against
+Cohesion: 0.50
+Nodes (3): How, R1i: Fresh Independent PR Review (PR #2, branch `feat/m1-vertical-slice`, base `main`, head `8909f37`), Report
 
-### Community 94 - "Requirement to review against"
-Cohesion: 0.40
-Nodes (4): How, R1m: Fresh Independent PR Review (PR #2, branch `feat/m1-vertical-slice`, base `main`, head `d371f42`), Report, Requirement to review against
+### Community 94 - "orca_wave_guard.py"
+Cohesion: 0.26
+Nodes (8): check_dependencies(), _git(), _is_ancestor(), _load_external_statuses(), main(), _parse_dep_pairs(), prepare_integration(), _task_passed_local()
 
 ### Community 95 - "R2: Fresh Independent PR Review (PR #3, branch `feat/m2-recovery`, base `main`, head `78ce2ca`)"
 Cohesion: 0.40
@@ -519,8 +551,8 @@ Cohesion: 0.40
 Nodes (4): How, R4: Fresh Independent PR Review (PR #5, branch `feat/m4-e2e-perf`, base `main`, head `f814479`), Report, Requirement to review against
 
 ### Community 98 - "R5b: Fresh Independent PR #6 Re-Review (`docs/m5-deliverables` at `ae071c4`)"
-Cohesion: 0.40
-Nodes (4): Context, R5b: Fresh Independent PR #6 Re-Review (`docs/m5-deliverables` at `ae071c4`), Report, Scope
+Cohesion: 0.19
+Nodes (7): F0 fix round 1 (branch `feat/m0-baseline`, PR #1), Findings to fix (scope: `src/contracts/**`, `src/app/CompositionRoot.ts`, `tests/unit/contracts-purity.test.ts`, and any file that must compile with them), Finish, Context, R5b: Fresh Independent PR #6 Re-Review (`docs/m5-deliverables` at `ae071c4`), Report, Scope
 
 ### Community 99 - "T0: independent Tester for F0 (branch `feat/m0-baseline`)"
 Cohesion: 0.40
@@ -570,9 +602,9 @@ Nodes (3): F1 Fix 4: Address R1d Findings on `feat/m1-vertical-slice`, Findings 
 Cohesion: 0.50
 Nodes (3): F2 Fix 1: Address R2 Findings on `feat/m2-recovery`, Findings to fix (1 major, 1 minor), Verification & Hand-in
 
-### Community 111 - "F3 Fix 1: Address R3 Findings on `feat/m3-presentation`"
-Cohesion: 0.50
-Nodes (3): F3 Fix 1: Address R3 Findings on `feat/m3-presentation`, Findings to fix (2 major, 4 minor), Verification & Hand-in
+### Community 111 - "First-Flip Audio Fallback, Tier Bet Chips & PERFORMANCE.md — Final Report"
+Cohesion: 0.14
+Nodes (13): 10. Finish Clean, 11. Left from Older Sessions (Not Touched), 12. Evidence, 1. Summary, 2. Requirements Checklist, 3. Tasks, 4. Changes by Area, 5. Flags and Switches (+5 more)
 
 ### Community 112 - "R0b_review_spec.md"
 Cohesion: 0.50
@@ -658,9 +690,9 @@ Nodes (3): Report, Scope, T4: Independent Tester for F4 (`feat/m4-e2e-perf` at `
 Cohesion: 0.50
 Nodes (3): Report, Scope, T5: Final Independent Combined Tester Rerun (`docs/m5-deliverables` at `41a3637`)
 
-### Community 133 - "W2: M2 Recovery, Heartbeat, Jittered Reconnect & Drop-Window Verification (`feat/m2-recovery`)"
-Cohesion: 0.50
-Nodes (3): Owned files, Requirements (`plan/SOLUTION.md` sections 1 & 2 M2), W2: M2 Recovery, Heartbeat, Jittered Reconnect & Drop-Window Verification (`feat/m2-recovery`)
+### Community 133 - "Game-Feel, Mobile Layout & Bug-Fix — Final Report"
+Cohesion: 0.14
+Nodes (13): 10. Finish Clean, 11. Left from Older Sessions (Not Touched), 12. Evidence, 1. Summary, 2. Requirements Checklist, 3. Tasks, 4. Changes by Area, 5. Flags and Switches (+5 more)
 
 ### Community 134 - "W4: M4 Playwright E2E Suite, Throttled Traces & Measured Perf Fix (`feat/m4-e2e-perf`)"
 Cohesion: 0.50
@@ -670,23 +702,103 @@ Nodes (3): Scope (`plan/SOLUTION.md` sections 1, 2 M4, 4), Verification & Hand-i
 Cohesion: 0.50
 Nodes (3): Scope (`plan/SOLUTION.md` section 3 & `.agents/skills/documentation-authoring/SKILL.md`), Verification & Hand-in, W5: M5 Deliverables (`docs/m5-deliverables`)
 
+### Community 136 - "subprocess"
+Cohesion: 0.23
+Nodes (6): cleanup_row(), merged_into(), worktree_clean(), load_review(), main(), run_gh()
+
+### Community 137 - "scripts"
+Cohesion: 0.17
+Nodes (12): scripts, build, dev, format, lint, perf:cold, preview, start (+4 more)
+
+### Community 143 - "orca_pr_cleanup.py"
+Cohesion: 0.39
+Nodes (4): cleanup_merged_pr(), _find_worktrees_for_branch(), _norm_path(), _run()
+
+### Community 150 - "Coin Flip — Game-Feel, Mobile Layout & Bug-Fix Plan"
+Cohesion: 0.25
+Nodes (7): 1. Full-Screen Mobile-First Layout & HUD (`index.html`, `src/styles/coinflip.css`), 2. Performant Game-Feel & ≥ 2 Interactions per Element (`PixiCoinPresenter.ts`, `PixiSoundAdapter.ts`, `HtmlCoinflipControls.ts`), 3. Win/Loss Payout Count-Up & Balance Squeeze Tween (`HtmlCoinflipControls.ts`), 4. Fix Tab-Switch Expired-Quote Bug (`src/domain/reducer.ts`, `src/app/CompositionRoot.ts`), 5. Document Zero/Insufficient Balance Gap (`KNOWN_GAPS.md`), 6. Verification & Usability Assessment, Coin Flip — Game-Feel, Mobile Layout & Bug-Fix Plan
+
+### Community 152 - "Audio First-Flip Fix, Tier Bet Chips & PERFORMANCE.md — Software-Factory Plan (Mode 2)"
+Cohesion: 0.33
+Nodes (5): Audio First-Flip Fix, Tier Bet Chips & PERFORMANCE.md — Software-Factory Plan (Mode 2), PR & Merge Flow, Software-Factory Plan (`feat/audio-and-bet-chips` -> PR), Technical Root Causes Found, Why `software-factory.md` Was Missed in `run_b663e953c621`
+
+### Community 153 - "Task: `layout-ui-hud` (Full-Screen Mobile-First Layout, HUD & Balance/Payout Tweens)"
+Cohesion: 0.33
+Nodes (5): Branch, Tier 0 Verification & Hand-in, Objective, Owned Files (edit ONLY these files), Requirements, Task: `layout-ui-hud` (Full-Screen Mobile-First Layout, HUD & Balance/Payout Tweens)
+
+### Community 154 - "Task: `reducer-composition-fix` (Tab-Switch Expired-Quote Fix, Audio Wiring & Unit Tests)"
+Cohesion: 0.33
+Nodes (5): Objective, Owned Files (edit ONLY these files), Requirements, Task: `reducer-composition-fix` (Tab-Switch Expired-Quote Fix, Audio Wiring & Unit Tests), Tier 0 Verification & Hand-in
+
+### Community 155 - "Task: `docs-known-gaps` (Document Zero/Insufficient Balance Gap in `KNOWN_GAPS.md`)"
+Cohesion: 0.33
+Nodes (5): Hand-in, Objective, Owned Files (edit ONLY this file), Requirements, Task: `docs-known-gaps` (Document Zero/Insufficient Balance Gap in `KNOWN_GAPS.md`)
+
+### Community 156 - "Task: `e2e-perf-verify` (Full Verification, E2E Specs, Cold-Load Perf & Browser Screenshots)"
+Cohesion: 0.33
+Nodes (5): Hand-in, Objective, Owned Files (edit ONLY these files), Requirements, Task: `e2e-perf-verify` (Full Verification, E2E Specs, Cold-Load Perf & Browser Screenshots)
+
+### Community 157 - "Task: `audio-and-bet-chips` (Implementer — `feat/audio-and-bet-chips`)"
+Cohesion: 0.33
+Nodes (5): Objective, Owned Files (edit ONLY these files), Requirements, Task: `audio-and-bet-chips` (Implementer — `feat/audio-and-bet-chips`), Tier 0 Verification & Hand-in
+
+### Community 158 - "Revision: Align Mock Server Start Command in README"
+Cohesion: 0.33
+Nodes (5): Modified, Rationale, Revision: Align Mock Server Start Command in README, Summary of Changes, Verification
+
+### Community 159 - "Game-Feel, Mobile Layout & Bug-Fix Orchestration Plan (Mode 2)"
+Cohesion: 0.40
+Nodes (4): Game-Feel, Mobile Layout & Bug-Fix Orchestration Plan (Mode 2), Pre-Flight Checks, Slices & Jev Routing (`jev_route_20261207_025718`), Worker Count & Waves (5 Workers Total)
+
+### Community 160 - "Task: `tester-feature` (Tester on `MSI Jona` — `feat/audio-and-bet-chips`)"
+Cohesion: 0.40
+Nodes (4): Branch & Setup, Objective, Task: `tester-feature` (Tester on `MSI Jona` — `feat/audio-and-bet-chips`), Verification & Test Authoring
+
+### Community 161 - "Task: `docs-perf-and-logs` (Docs + Open PR — `feat/audio-and-bet-chips`)"
+Cohesion: 0.40
+Nodes (4): Objective, Owned Files (edit ONLY these files), Requirements, Task: `docs-perf-and-logs` (Docs + Open PR — `feat/audio-and-bet-chips`)
+
+### Community 163 - "R1k: Fresh Independent PR Review (PR #2, branch `feat/m1-vertical-slice`, base `main`, head `d3e3ecc`)"
+Cohesion: 0.50
+Nodes (3): How, R1k: Fresh Independent PR Review (PR #2, branch `feat/m1-vertical-slice`, base `main`, head `d3e3ecc`), Report
+
+### Community 164 - "Task: `tester-fix2` (Tester Re-Verify + P2 E2E Isolation on `MSI Jona` — `feat/audio-and-bet-chips`)"
+Cohesion: 0.50
+Nodes (3): Objective, Steps, Task: `tester-fix2` (Tester Re-Verify + P2 E2E Isolation on `MSI Jona` — `feat/audio-and-bet-chips`)
+
+### Community 165 - "Task: `reviewer-pr8-b` (Fresh-Context Reviewer on `MSI Jona` — Read-Only)"
+Cohesion: 0.50
+Nodes (3): Objective, Rules (Read-Only), Task: `reviewer-pr8-b` (Fresh-Context Reviewer on `MSI Jona` — Read-Only)
+
+### Community 166 - "Task: `reviewer-pr8-c` (Fresh-Context Reviewer on `MSI Jona` — Read-Only)"
+Cohesion: 0.50
+Nodes (3): Objective, Rules (Read-Only), Task: `reviewer-pr8-c` (Fresh-Context Reviewer on `MSI Jona` — Read-Only)
+
+### Community 167 - "Task: `reviewer-pr8` (Fresh-Context Reviewer on `MSI Jona` — Read-Only)"
+Cohesion: 0.50
+Nodes (3): Objective, Rules (Read-Only), Task: `reviewer-pr8` (Fresh-Context Reviewer on `MSI Jona` — Read-Only)
+
+### Community 168 - "Task: `reviewer-pr` (Fresh-Context Reviewer on `MSI Jona` — Read-Only)"
+Cohesion: 0.50
+Nodes (3): Objective, Rules (Read-Only), Task: `reviewer-pr` (Fresh-Context Reviewer on `MSI Jona` — Read-Only)
+
 ## Knowledge Gaps
-- **30 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **33 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `CompositionRoot` connect `CompositionRoot` to `PixiStage`, `TextPresenter`, `CompositionRoot.ts`, `HtmlLoadingBar`, `W2: M2 Recovery, Heartbeat, Jittered Reconnect & Drop-Window Verification (`feat/m2-recovery`)`, `Requirement to review against`, `contracts/index.ts`, `BrowserWebSocketPort`, `HtmlCoinflipControls`, `.subscribe`, `PixiCoinPresenter`, `F1 Fix 2: Root-Cause Fix for R1b Findings on `feat/m1-vertical-slice``, `roundReducer`, `AudioPort`, `Requirement to review against`, `Requirement to review against`, `parseServerMessage`?**
-  _High betweenness centrality (0.018) - this node is a cross-community bridge._
-- **Are the 9 inferred relationships involving `PixiCoinPresenter` (e.g. with `AI-21 Independent Review R3 Rejection and `stageReady`, Portrait Arc, Resize, Turbo Target, Audio Unlock, and Lockfile Fixes` and `Done`) actually correct?**
+- **Why does `vitest` connect `vitest` to `pixi-coin-presenter.test.ts`, `package.json`, `roundReducer`, `composition-root.test.ts`, `CompositionRoot.ts`, `BrowserWebSocketPort`, `roundReducer`, `contracts/index.ts`, `cold-load.mjs`?**
+  _High betweenness centrality (0.020) - this node is a cross-community bridge._
+- **Are the 9 inferred relationships involving `PixiCoinPresenter` (e.g. with `AI-21 Independent Review R3 Rejection and `stageReady`, Portrait Arc, Resize, Turbo Target, Audio Unlock, and Lockfile Fixes` and `D-12 M3 PixiJS Coin Presentation, First-Gesture Audio, Loading Bar, and Responsive Layout`) actually correct?**
   _`PixiCoinPresenter` has 9 INFERRED edges - model-reasoned connections that need verification._
-- **Should `write_json` be split into smaller, more focused modules?**
-  _Cohesion score 0.1408199643493761 - nodes in this community are weakly interconnected._
-- **Why does `@playwright/test` connect `ClientMessage` to `package.json`, `cold-load.mjs`?**
-  _High betweenness centrality (0.015) - this node is a cross-community bridge._
-- **Are the 18 inferred relationships involving `CompositionRoot` (e.g. with `AI-09 Independent Review R1b Rejection and Root-Cause Purity/Fencing Fix` and `AI-21 Independent Review R3 Rejection and `stageReady`, Portrait Arc, Resize, Turbo Target, Audio Unlock, and Lockfile Fixes`) actually correct?**
-  _`CompositionRoot` has 18 INFERRED edges - model-reasoned connections that need verification._
 - **Should `orca_store.py` be split into smaller, more focused modules?**
-  _Cohesion score 0.1310483870967742 - nodes in this community are weakly interconnected._
-- **Why does `vitest` connect `reducer.ts` to `pixi-coin-presenter.test.ts`, `package.json`, `composition-root.test.ts`, `BrowserWebSocketPort`, `PixiSoundAdapter`, `cold-load.mjs`?**
-  _High betweenness centrality (0.014) - this node is a cross-community bridge._
+  _Cohesion score 0.1425287356321839 - nodes in this community are weakly interconnected._
+- **Why does `CompositionRoot` connect `CompositionRoot` to `Requirement to review against`, `CompositionRoot.ts`, `BrowserWebSocketPort`, `.subscribe`, `PixiSoundAdapter`, `roundReducer`, `AudioPort`?**
+  _High betweenness centrality (0.016) - this node is a cross-community bridge._
+- **Should `package.json` be split into smaller, more focused modules?**
+  _Cohesion score 0.10666666666666667 - nodes in this community are weakly interconnected._
+- **Why does `BrowserWebSocketPort` connect `BrowserWebSocketPort` to `contracts/index.ts`, `AudioPort`?**
+  _High betweenness centrality (0.012) - this node is a cross-community bridge._
+- **Should `PixiCoinPresenter.ts` be split into smaller, more focused modules?**
+  _Cohesion score 0.14166666666666666 - nodes in this community are weakly interconnected._

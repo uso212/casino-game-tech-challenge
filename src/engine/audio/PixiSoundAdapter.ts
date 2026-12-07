@@ -40,7 +40,7 @@ const CUE_SPECS: Record<SfxCue, CueSpec> = {
 const PRELOADED_CUES = ["click", "flip", "win", "lose"] as const;
 
 function isSfxCue(cue: string): cue is SfxCue {
-  return Object.hasOwn(CUE_SPECS, cue);
+  return Object.prototype.hasOwnProperty.call(CUE_SPECS, cue);
 }
 
 function readPersistedMute(): boolean {

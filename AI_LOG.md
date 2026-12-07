@@ -241,3 +241,13 @@ Append-only log of AI proposals, dispositions (`kept` | `changed` | `rejected`),
 - **Why:** Review requested changes for a P1 mute-control gap in the fallback `GainNode` path and a P2 cue-attribution gap: the old test accepted any buffered source on a running `AudioContext`, so a later Land or Win cue could satisfy polling even if the Flip cue was dropped.
 - **Verification:** Fixed the GainNode mute routing in `5edf1c9`; updated the Edge test in `69a873b` to hold the lazy `@pixi/sound` chunk while asserting the `160 ms` Flip cue. Verified with 98 unit tests, 36 Edge E2E tests, and a negative control.
 - **Related D-##:** `D-17`
+
+## AI-25 Low-End Android Emulator Compatibility & Legacy Bundle Debugging
+
+- **Tool:** Antigravity CLI (`Gemini 4 Hydrogen (Medium)`)
+- **Prompt/context:** Add `@vitejs/plugin-legacy` targeting `Android >= 8` / `Chrome >= 69` in `vite.config.ts` and debug live failures on a low-end Android emulator (`Draftea_Low_End_Device_Test`, `API 29–30`, `GLES 2.0`, `Chrome 69–83`).
+- **Proposed:** Initial `vite.config.ts` plugin-only edit, followed by iterative fixes as emulator testing surfaced: (1) top-level `await` warning in `src/main.ts`, (2) `coinflip.css` layout collapse in Chrome 69–83 (`100dvh`, `inset: 0`, `min()`/`max()`, `max(..., env(...))` overriding `bottom: 1rem`, and flex `gap`), (3) missing `modernPolyfills: true`, `Object.hasOwn` in `PixiSoundAdapter.ts`, and GLES 2.0 `CanvasRenderer` fallback in `PixiStage.ts`, and (4) `edge://inspect/#devices` console error `TypeError: Cannot convert a BigInt value to a number at Math.pow` from Babel transpiling `10n ** BigInt(...)` in `src/domain/validators.ts`.
+- **Disposition:** `changed`
+- **Why:** Plugin-only transpilation was insufficient for Chrome 69–83 + GLES 2.0; each failure was isolated from emulator screenshots, `adb reverse` setup, and Edge DevTools remote inspection, and resolved without changing behavior on modern browsers or precision on large `BigInt` payouts.
+- **Verification:** `npm run verify` (`98/98` unit tests, `oxlint`, `tsc`, `vite build`), `npm run test:e2e` (`36/36` Playwright tests), and live Android emulator gameplay verified working.
+- **Related D-##:** `D-18`

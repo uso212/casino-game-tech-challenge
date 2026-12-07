@@ -84,27 +84,39 @@ export class PixiStage {
   }
 
   async #bootstrap(): Promise<void> {
-    const app = new Application();
     const resolution =
       typeof window !== "undefined"
         ? Math.min(window.devicePixelRatio || 1, 2)
         : 1;
     const hasZeroSize = this.#hasExplicitZeroDimensions();
+    const baseOptions = {
+      ...(hasZeroSize
+        ? { width: FALLBACK_WIDTH, height: FALLBACK_HEIGHT }
+        : { resizeTo: this.#stageEl }),
+      backgroundAlpha: 0,
+      antialias: true,
+      autoDensity: true,
+      resolution,
+    };
 
+    let app = new Application();
     try {
-      await app.init({
-        ...(hasZeroSize
-          ? { width: FALLBACK_WIDTH, height: FALLBACK_HEIGHT }
-          : { resizeTo: this.#stageEl }),
-        backgroundAlpha: 0,
-        antialias: true,
-        autoDensity: true,
-        resolution,
-      });
-    } catch (error: unknown) {
-      this.#initPromise = null;
-      if (this.#destroyed) return;
-      throw error;
+      await app.init(baseOptions);
+    } catch (webglError: unknown) {
+      app.destroy(true, { children: true, texture: true });
+      if (this.#destroyed) {
+        this.#initPromise = null;
+        return;
+      }
+      // Fall back to Pixi's CanvasRenderer when WebGL/GLES fails (e.g. older Android WebViews).
+      app = new Application();
+      try {
+        await app.init({ ...baseOptions, preference: "canvas" });
+      } catch {
+        this.#initPromise = null;
+        if (this.#destroyed) return;
+        throw webglError;
+      }
     }
 
     if (this.#destroyed) {

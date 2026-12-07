@@ -124,3 +124,10 @@ Append-only architectural and engineering decisions for the casino coin-flip cha
 - **Why:** Synchronous fallback playback avoids dropping the first audio cue during lazy loading, and the three chip values cover the game's bet tiers.
 - **Evidence:** Commits `dc47e2c` and `f21de55`; `.orca/tasks/sf_w1_audio_chips_report.json` records `npm run build` passing and 97 unit tests passing.
 - **Revisit:** If audio loading or the supported bet tiers change.
+
+## D-18 Low-End Android (Chrome 69–83 / GLES 2.0) Build, CSS & Renderer Compatibility
+- **Decision:** Configure `@vitejs/plugin-legacy` (`targets` and `modernTargets` for `Android >= 8`, `Chrome >= 69`, `modernPolyfills: true`), remove top-level `await` in `src/main.ts`, replace `10n ** BigInt(...)` with `pow10()` in `src/domain/validators.ts` and `Object.hasOwn` in `src/engine/audio/PixiSoundAdapter.ts`, add a `preference: "canvas"` fallback in `PixiStage`, and add Chrome 69–83 CSS fallbacks (`100vh`, `top/right/bottom/left`, `max-width`, `@supports (inset: 0)` gating for `max(..., env(...))`, and flex-gap margin fallbacks) in `src/styles/coinflip.css`.
+- **Alternatives:** Ship only the modern ES2022+ bundle and modern CSS (`100dvh`, `inset: 0`, `min()`/`max()`), or require WebGL without a Canvas fallback.
+- **Why:** On a low-end Android emulator (`API 29–30`, `Chrome 69–83`, `GLES 2.0`), Chrome fell back to the legacy bundle where Babel transpiled `10n ** BigInt(...)` into `Math.pow(10n, ...)` (throwing `TypeError: Cannot convert a BigInt value to a number` on every quote), while `100dvh`, `inset: 0`, and `max(..., env(...))` collapsed the stage and moved `.controls` to the top of the viewport.
+- **Evidence:** `npm run verify` (`98/98` unit tests, `oxlint`, `tsc`, `vite build`), `npm run test:e2e` (`36/36` Playwright tests), and live Android emulator verification via `10.0.2.2:4173` + `adb reverse tcp:8080 tcp:8080`.
+- **Revisit:** If minimum supported Android Chrome / WebView baseline is raised above Chrome 93+.

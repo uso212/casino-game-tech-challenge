@@ -14,4 +14,4 @@ const root = new CompositionRoot({
   loadingBarElement,
 });
 if (import.meta.hot) import.meta.hot.dispose(() => root.destroy());
-await root.start();
+void root.start();
