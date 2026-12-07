@@ -8,9 +8,9 @@ Documented cuts, omissions, and verification boundaries for the current implemen
    - **Where it stopped:** Handshake and `RESUME` / `TAKEOVER` protocol flows are implemented and tested against the mock server (`src/engine/net/BrowserWebSocketPort.ts`).
 
 2. **Physical Low-End Android Device Matrix**
-   - **What is omitted:** Live testing on physical low-end Android devices (e.g. 2 GB RAM, Moto G / Redmi class) over real 3G/4G networks.
-   - **Impact:** WebGL context loss, thermal throttling, and mobile browser audio-unlock quirks are verified only in Edge mobile emulation (`390x844`, `4x` CPU, `1.6/0.75 Mbps`, `150 ms` RTT).
-   - **Where it stopped:** Automated cold-load benchmarks (`npm run perf:cold`) and 28 Playwright E2E tests pass in Edge emulation.
+   - **What is omitted:** Live testing on physical low-end Android hardware (e.g. 2 GB RAM, Moto G / Redmi class) over real 3G/4G networks.
+   - **Impact:** Thermal throttling, OEM WebView quirks, and real cellular packet loss are not directly measured.
+   - **Where it stopped:** Automated cold-load benchmarks (`npm run perf:cold`), 36 Playwright E2E tests in Edge mobile emulation (`390x844`, `4x` CPU, `1.6/0.75 Mbps`, `150 ms` RTT), and manual live gameplay on a low-end Android emulator (`Draftea_Low_End_Device_Test`: API 29–30, 1.5–2 GB RAM, GLES 2.0, Chrome 69–83) all pass.
 
 3. **Biggest Remaining Uncertainty**
    - **What it is:** Real-world WebSocket jitter and WebGL context recovery on low-memory Android WebViews under background/foreground tab switching.
