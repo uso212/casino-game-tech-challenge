@@ -30,6 +30,9 @@ const ANTICIPATION_DURATION_S = 0.1;
 const SPIN_DURATION_S = 0.65;
 const BOUNCE_DURATION_S = 0.18;
 const CELEBRATION_DURATION_S = 0.35;
+const TURBO_SPIN_DURATION_S = 0.14;
+const TURBO_BOUNCE_DURATION_S = 0.055;
+const TURBO_CELEBRATION_DURATION_S = 0.11;
 
 const MAX_DT_S = 0.1;
 const FALLBACK_STEP_MS = 16;
@@ -47,6 +50,7 @@ interface ActiveFlip {
   readonly startAngle: number;
   readonly landingAngle: number;
   readonly isWin: boolean;
+  readonly turbo: boolean;
   stateElapsed: number;
   settled: boolean;
   readonly resolve: () => void;
@@ -105,6 +109,7 @@ export class PixiCoinPresenter implements PresenterPort {
 
   #visualState: CoinVisualState = "idle";
   #currentAngle = 0;
+  #arcHeight = ARC_HEIGHT;
   #active: ActiveFlip | null = null;
   #destroyed = false;
 
@@ -151,7 +156,7 @@ export class PixiCoinPresenter implements PresenterPort {
     const landingAngle = computeCoinLandingAngle(
       startAngle,
       round.result,
-      options.turbo ? 0 : DEFAULT_EXTRA_TURNS,
+      options.turbo ? 1 : DEFAULT_EXTRA_TURNS,
     );
     const isWin = round.payout > 0 || round.result === round.pick;
 
@@ -160,21 +165,13 @@ export class PixiCoinPresenter implements PresenterPort {
       resolve = complete;
     });
 
-    if (options.turbo) {
-      this.#ensureScene();
-      this.#currentAngle = landingAngle;
-      this.#transitionTo("idle", null);
-      this.#applyCoinPose(0, 1, 1);
-      resolve();
-      return { promise, cancel: () => undefined };
-    }
-
     const active: ActiveFlip = {
       roundId: round.id,
       playbackToken: options.playbackToken,
       startAngle,
       landingAngle,
       isWin,
+      turbo: options.turbo,
       stateElapsed: 0,
       settled: false,
       resolve,
@@ -182,7 +179,8 @@ export class PixiCoinPresenter implements PresenterPort {
 
     this.#active = active;
     this.#ensureScene();
-    this.#transitionTo("anticipation", active);
+    this.#layoutScene();
+    this.#transitionTo(options.turbo ? "spin" : "anticipation", active);
     this.#startDriver();
 
     return {
@@ -305,11 +303,13 @@ export class PixiCoinPresenter implements PresenterPort {
         update: (ctx, dt) => {
           if (!ctx) return "idle";
           ctx.stateElapsed += dt;
-          const progress = Math.min(1, ctx.stateElapsed / SPIN_DURATION_S);
-          const eased = 1 - (1 - progress) ** 3;
+          const duration = ctx.turbo ? TURBO_SPIN_DURATION_S : SPIN_DURATION_S;
+          const progress = Math.min(1, ctx.stateElapsed / duration);
+          const eased = ctx.turbo ? progress : 1 - (1 - progress) ** 3;
           this.#currentAngle =
             ctx.startAngle + (ctx.landingAngle - ctx.startAngle) * eased;
-          const yOffset = -Math.sin(progress * Math.PI) * this.#getArcHeight();
+          const arcHeight = this.#arcHeight * (ctx.turbo ? 0.55 : 1);
+          const yOffset = -Math.sin(progress * Math.PI) * arcHeight;
           this.#applyCoinPose(yOffset, 1, 1);
           if (progress >= 1) {
             this.#currentAngle = ctx.landingAngle;
@@ -328,14 +328,24 @@ export class PixiCoinPresenter implements PresenterPort {
           if (ctx) {
             ctx.stateElapsed = 0;
             this.#currentAngle = ctx.landingAngle;
+            this.#spawnBurst(
+              PARTICLE_POOL_SIZE / 2,
+              ctx.turbo ? TURBO_BOUNCE_DURATION_S : BOUNCE_DURATION_S,
+            );
+            this.#applyShockwave(0, false);
           }
         },
         update: (ctx, dt) => {
           if (!ctx) return "idle";
           ctx.stateElapsed += dt;
-          const progress = Math.min(1, ctx.stateElapsed / BOUNCE_DURATION_S);
+          const duration = ctx.turbo
+            ? TURBO_BOUNCE_DURATION_S
+            : BOUNCE_DURATION_S;
+          const progress = Math.min(1, ctx.stateElapsed / duration);
           const squash = Math.sin(progress * Math.PI);
           this.#applyCoinPose(4 * squash, 1 + 0.1 * squash, 1 - 0.1 * squash);
+          this.#updateParticles(dt);
+          this.#applyShockwave(progress, false);
           if (progress >= 1) {
             this.#applyCoinPose(0, 1, 1);
             return ctx.isWin ? "win_celebration" : "idle";
@@ -348,26 +358,23 @@ export class PixiCoinPresenter implements PresenterPort {
       },
       win_celebration: {
         enter: (ctx) => {
-          if (ctx) ctx.stateElapsed = 0;
-          this.#spawnCelebrationParticles();
-          if (this.#glowRing) {
-            this.#glowRing.visible = true;
-            this.#glowRing.alpha = 0.85;
-            this.#glowRing.scale.set(0.9);
-          }
+          if (!ctx) return;
+          ctx.stateElapsed = 0;
+          this.#spawnBurst(
+            PARTICLE_POOL_SIZE,
+            ctx.turbo ? TURBO_CELEBRATION_DURATION_S : CELEBRATION_DURATION_S,
+          );
+          this.#applyShockwave(0, true);
         },
         update: (ctx, dt) => {
           if (!ctx) return "idle";
           ctx.stateElapsed += dt;
-          const progress = Math.min(
-            1,
-            ctx.stateElapsed / CELEBRATION_DURATION_S,
-          );
+          const duration = ctx.turbo
+            ? TURBO_CELEBRATION_DURATION_S
+            : CELEBRATION_DURATION_S;
+          const progress = Math.min(1, ctx.stateElapsed / duration);
           this.#updateParticles(dt);
-          if (this.#glowRing) {
-            this.#glowRing.scale.set(0.9 + 0.45 * progress);
-            this.#glowRing.alpha = Math.max(0, 0.85 * (1 - progress));
-          }
+          this.#applyShockwave(progress, true);
           return progress >= 1 ? "idle" : null;
         },
         exit: () => {
@@ -397,7 +404,6 @@ export class PixiCoinPresenter implements PresenterPort {
       return;
     }
 
-    this.#layoutScene();
     const clampedDt = Math.min(Math.max(dt, 0), MAX_DT_S);
     const nextState = this.#controllers[this.#visualState].update(
       active,
@@ -491,7 +497,9 @@ export class PixiCoinPresenter implements PresenterPort {
 
     const glowRing = new Graphics()
       .circle(0, 0, COIN_RADIUS + 14)
-      .stroke({ width: 6, color: 0xfde047, alpha: 0.9 });
+      .stroke({ width: 9, color: 0xfbbf24, alpha: 0.3 })
+      .circle(0, 0, COIN_RADIUS + 14)
+      .stroke({ width: 2, color: 0xfff4c2 });
     glowRing.visible = false;
 
     const coinContainer = new Container();
@@ -575,18 +583,6 @@ export class PixiCoinPresenter implements PresenterPort {
     return Math.min(1.25, Math.max(0.55, Math.min(width, height) / 260));
   }
 
-  #getArcHeight(): number {
-    const app = this.#stage.app;
-    if (!app?.screen) return ARC_HEIGHT;
-    const width = app.screen.width || 320;
-    const height = app.screen.height || 240;
-    const scale = this.#computeScale(width, height);
-    const centerY = height * 0.56;
-    const scaledRadius = COIN_RADIUS * scale;
-    const maxScreenArc = Math.max(0, centerY - scaledRadius - ARC_TOP_MARGIN);
-    return Math.min(ARC_HEIGHT, maxScreenArc / scale);
-  }
-
   #layoutScene(): void {
     if (!this.#root) return;
     const app = this.#stage.app;
@@ -594,9 +590,22 @@ export class PixiCoinPresenter implements PresenterPort {
 
     const width = app.screen.width || 320;
     const height = app.screen.height || 240;
-    const scale = this.#computeScale(width, height);
+    const availableHeight = this.#stage.getCoinAreaHeight(width, height);
+    const hasOverlay = availableHeight < height;
+    const centerY = hasOverlay ? availableHeight / 2 : height * 0.56;
+    const scale = hasOverlay
+      ? Math.min(
+          this.#computeScale(width, availableHeight),
+          availableHeight / 200,
+        )
+      : this.#computeScale(width, height);
+    const topClearance = Math.max(
+      0,
+      centerY - (COIN_RADIUS + 3) * scale - ARC_TOP_MARGIN,
+    );
+    this.#arcHeight = Math.min(ARC_HEIGHT, topClearance / scale);
 
-    this.#root.position.set(width / 2, height * 0.56);
+    this.#root.position.set(width / 2, centerY);
     this.#root.scale.set(scale);
   }
 
@@ -614,7 +623,7 @@ export class PixiCoinPresenter implements PresenterPort {
     this.#coinContainer.scale.set(scaleX, scaleY * flipScaleY);
 
     if (this.#shadow) {
-      const arcHeight = this.#getArcHeight();
+      const arcHeight = this.#arcHeight;
       const altitudeRatio =
         arcHeight > 0 ? Math.min(1, Math.max(0, -yOffset / arcHeight)) : 0;
       this.#shadow.scale.set(1 - 0.35 * altitudeRatio);
@@ -622,24 +631,31 @@ export class PixiCoinPresenter implements PresenterPort {
     }
   }
 
-  #spawnCelebrationParticles(): void {
-    const count = this.#particlePool.length;
+  #applyShockwave(progress: number, isWin: boolean): void {
+    if (!this.#glowRing) return;
+    this.#glowRing.visible = progress < 1;
+    this.#glowRing.scale.set(0.92 + (isWin ? 0.66 : 0.48) * progress);
+    this.#glowRing.alpha = (isWin ? 1 : 0.8) * (1 - progress);
+  }
+
+  #spawnBurst(size: number, duration: number): void {
+    const count = Math.min(size, this.#particlePool.length);
     for (let i = 0; i < count; i += 1) {
       const particle = this.#particlePool[i]!;
       const angle = (i / count) * TWO_PI;
       const speed = 130 + (i % 3) * 55;
       particle.active = true;
-      particle.x = 0;
-      particle.y = 0;
+      particle.x = Math.cos(angle) * COIN_RADIUS;
+      particle.y = Math.sin(angle) * COIN_RADIUS;
       particle.vx = Math.cos(angle) * speed;
       particle.vy = Math.sin(angle) * speed - 60;
       particle.life = 0;
-      particle.maxLife = CELEBRATION_DURATION_S;
+      particle.maxLife = duration;
       particle.rotation = angle;
       particle.vRot = i % 2 === 0 ? 6 : -6;
       particle.graphic.visible = true;
       particle.graphic.alpha = 1;
-      particle.graphic.position.set(0, 0);
+      particle.graphic.position.set(particle.x, particle.y);
       particle.graphic.rotation = angle;
     }
   }

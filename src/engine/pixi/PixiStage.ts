@@ -1,4 +1,4 @@
-import { Application } from "pixi.js";
+import { Application, FillGradient, Graphics } from "pixi.js";
 
 const FALLBACK_WIDTH = 320;
 const FALLBACK_HEIGHT = 240;
@@ -14,6 +14,8 @@ export class PixiStage {
   #app: Application | null = null;
   #initPromise: Promise<void> | null = null;
   #resizeObserver: ResizeObserver | null = null;
+  #background: Graphics | null = null;
+  #backgroundGradient: FillGradient | null = null;
   #isReady = false;
   #destroyed = false;
 
@@ -40,6 +42,27 @@ export class PixiStage {
     return this.#isReady;
   }
 
+  /** Returns the visible stage height above an overlapping bottom controls dock. */
+  getCoinAreaHeight(width: number, height: number): number {
+    const dock = this.#stageEl.ownerDocument?.querySelector(".controls");
+    if (!dock) return height;
+
+    const stage = this.#stageEl.getBoundingClientRect();
+    const controls = dock.getBoundingClientRect();
+    const centerX = stage.left + width / 2;
+    if (
+      controls.width === 0 ||
+      controls.height === 0 ||
+      controls.left >= centerX ||
+      controls.right <= centerX ||
+      controls.top <= stage.top ||
+      controls.top >= stage.bottom
+    ) {
+      return height;
+    }
+    return Math.min(height, controls.top - stage.top);
+  }
+
   /** Destroys the PixiJS `Application` and releases all GPU resources. */
   destroy(): void {
     if (this.#destroyed) return;
@@ -52,8 +75,12 @@ export class PixiStage {
     const app = this.#app;
     this.#app = null;
     if (app) {
+      if (this.#background) app.renderer.off("resize", this.#resizeBackground);
       app.destroy(true, { children: true, texture: true });
     }
+    this.#backgroundGradient?.destroy();
+    this.#backgroundGradient = null;
+    this.#background = null;
   }
 
   async #bootstrap(): Promise<void> {
@@ -86,6 +113,7 @@ export class PixiStage {
     }
 
     this.#app = app;
+    this.#mountBackground(app);
     this.#isReady = true;
 
     if (app.canvas && typeof this.#stageEl.appendChild === "function") {
@@ -96,6 +124,38 @@ export class PixiStage {
       this.#watchForNonZeroSize(app);
     }
   }
+
+  #mountBackground(app: Application): void {
+    // The gradient uses a DOM canvas to create its texture.
+    if (!app.canvas?.ownerDocument) return;
+
+    const gradient = new FillGradient({
+      type: "radial",
+      textureSpace: "local",
+      center: { x: 0.5, y: 0.42 },
+      outerCenter: { x: 0.5, y: 0.42 },
+      innerRadius: 0,
+      outerRadius: 0.65,
+      colorStops: [
+        { offset: 0, color: 0x253c50 },
+        { offset: 0.54, color: 0x14263a },
+        { offset: 1, color: 0x090f1c },
+      ],
+    });
+    const background = new Graphics().rect(0, 0, 1, 1).fill(gradient);
+    background.eventMode = "none";
+    this.#backgroundGradient = gradient;
+    this.#background = background;
+    app.stage.addChild(background);
+    this.#resizeBackground();
+    app.renderer.on("resize", this.#resizeBackground);
+  }
+
+  readonly #resizeBackground = (): void => {
+    if (!this.#app || !this.#background) return;
+    const { width, height } = this.#app.screen;
+    this.#background.scale.set(width, height);
+  };
 
   #hasExplicitZeroDimensions(): boolean {
     const el = this.#stageEl;
