@@ -117,3 +117,10 @@ Append-only architectural and engineering decisions for the casino coin-flip cha
 - **Why:** Prevents `#flip` from staying enabled while silently doing nothing after a player returns from a backgrounded tab whose quote expired while timers were throttled.
 - **Evidence:** Commit `b6504dc2`; unit tests in `tests/unit/domain/reducer.test.ts` and `tests/unit/app/composition-root.test.ts`; E2E expired-quote recovery test in `tests/e2e/faults.spec.ts` (`32/32` Edge E2E passing).
 - **Revisit:** If server quote TTL or background tab lifecycle handling changes.
+
+## D-17 First-Flip Fallback Audio & Tier-Spanning Quick-Bet Chips
+- **Decision:** On the first flip, play the synthesized cue synchronously through `#fallbackContext` while `@pixi/sound` is still loading, and offer quick-bet chips at `1 / 25 / 150` to span the multiplier tiers.
+- **Alternatives:** Wait for the deferred sound module before playing the first cue, or retain `1 / 5 / 10` chips that do not span the available tiers.
+- **Why:** Synchronous fallback playback avoids dropping the first audio cue during lazy loading, and the three chip values cover the game's bet tiers.
+- **Evidence:** Commits `dc47e2c` and `f21de55`; `.orca/tasks/sf_w1_audio_chips_report.json` records `npm run build` passing and 97 unit tests passing.
+- **Revisit:** If audio loading or the supported bet tiers change.

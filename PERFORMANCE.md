@@ -23,6 +23,10 @@ Cold-load and runtime performance measurements for the Coinflip client.
 - **Source fixtures:** [tests/fixtures/baseline.json](tests/fixtures/baseline.json), [tests/fixtures/perf-m4.json](tests/fixtures/perf-m4.json).
 - **Key optimization:** Deferring `@pixi/sound` loading until first user gesture reduced initial critical transfer from `167.20 KiB gz` to `159.55 KiB gz` and improved median time-to-playable from `2648 ms` to `2382 ms` (`-266 ms`).
 
+## Post-Game-Feel & Polish
+
+Throttled Edge mobile cold-load measurement on `main` (`5e3863b`): median TTFVC `2330 ms`, median Time to Playable `2391 ms` (within the `3000 ms` budget), Critical Transfer `162.11 KiB gz`, and Total Initial Transfer `162.11 KiB gz`.
+
 ## Verification Scope
 
 - **Emulation:** Verified in Edge mobile emulation (`390x844`, `1.6/0.75 Mbps`, `150 ms` RTT, `4x` CPU).
