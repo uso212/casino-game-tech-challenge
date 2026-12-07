@@ -172,8 +172,13 @@ export class PixiSoundAdapter implements AudioPort {
     if (!isSfxCue(cue)) return;
 
     const soundLib = this.#sound;
+    if (!soundLib) {
+      this.#playFallbackCue(cue);
+      return;
+    }
+
     const audioContext = this.#getAudioContext(soundLib);
-    if (!soundLib || !audioContext) return;
+    if (!audioContext) return;
 
     try {
       this.#registerCue(soundLib, audioContext, cue);
@@ -260,6 +265,25 @@ export class PixiSoundAdapter implements AudioPort {
       }
     } catch {
       // Silent fallback if AudioContext cannot be resumed.
+    }
+  }
+
+  #playFallbackCue(cue: SfxCue): void {
+    const ctx = this.#fallbackContext;
+    if (!ctx) return;
+
+    try {
+      if (ctx.state === "suspended") {
+        void ctx.resume().catch(() => undefined);
+      }
+      const buffer = synthesizeCueBuffer(ctx, CUE_SPECS[cue]);
+      if (!buffer) return;
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.connect(ctx.destination);
+      source.start(0);
+    } catch {
+      // Silent fallback when WebAudio playback fails in restricted environments.
     }
   }
 

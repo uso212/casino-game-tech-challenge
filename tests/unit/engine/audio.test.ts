@@ -211,4 +211,46 @@ describe("PixiSoundAdapter", () => {
     expect(mockSound.play).toHaveBeenCalledWith("flip");
     adapter.destroy();
   });
+
+  it("plays the first cue via fallback AudioContext when unlock() and play() are called before @pixi/sound loads", async () => {
+    const resume = vi.fn().mockResolvedValue(undefined);
+    const close = vi.fn().mockResolvedValue(undefined);
+    const connect = vi.fn();
+    const start = vi.fn();
+    const sourceNode = {
+      buffer: null as AudioBuffer | null,
+      connect,
+      start,
+    };
+    const destination = {};
+    const createBuffer = vi.fn((_channels: number, length: number) => ({
+      getChannelData: () => new Float32Array(length),
+    }));
+    const createBufferSource = vi.fn(() => sourceNode);
+    const AudioContextStub = vi.fn(function (this: Record<string, unknown>) {
+      this.state = "suspended";
+      this.sampleRate = 44_100;
+      this.destination = destination;
+      this.resume = resume;
+      this.close = close;
+      this.createBuffer = createBuffer;
+      this.createBufferSource = createBufferSource;
+    });
+    vi.stubGlobal("AudioContext", AudioContextStub);
+
+    const adapter = new PixiSoundAdapter({ preload: false });
+    adapter.unlock();
+    adapter.play("flip");
+
+    expect(mockSound.play).not.toHaveBeenCalled();
+    expect(resume).toHaveBeenCalled();
+    expect(createBuffer).toHaveBeenCalledTimes(1);
+    expect(createBufferSource).toHaveBeenCalledTimes(1);
+    expect(sourceNode.buffer).not.toBeNull();
+    expect(connect).toHaveBeenCalledWith(destination);
+    expect(start).toHaveBeenCalledWith(0);
+
+    await vi.dynamicImportSettled();
+    adapter.destroy();
+  });
 });
