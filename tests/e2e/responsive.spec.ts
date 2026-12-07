@@ -54,11 +54,37 @@ test.describe("responsive layout, touch targets, and mid-flip rotation", () => {
   }, testInfo) => {
     const errors = attachErrorListeners(page);
     await page.setViewportSize({ width: 844, height: 390 });
-    const mock = await installMockSocket(page);
+    const firstQuote = Promise.withResolvers<void>();
+    let heldQuote = false;
+    const mock = await installMockSocket(
+      page,
+      async (request, { defaultReply, send }) => {
+        if (request.type === "get_quote" && !heldQuote) {
+          heldQuote = true;
+          await firstQuote.promise;
+        }
+        send(defaultReply);
+      },
+    );
 
     await page.goto("/");
-    await expect(page.locator("#flip")).toBeEnabled();
     await expect(page.locator("canvas")).toBeVisible();
+    const loading = page.getByRole("progressbar");
+    await expect(loading).toBeVisible();
+    await expect.poll(() => heldQuote).toBe(true);
+    const pill = await loading.boundingBox();
+    const topbar = await page.locator(".topbar").boundingBox();
+    if (!pill || !topbar) throw new Error("Missing landscape loading HUD");
+    expect(pill.y).toBeGreaterThanOrEqual(topbar.y);
+    expect(pill.y + pill.height).toBeLessThanOrEqual(topbar.y + topbar.height);
+    if (testInfo.project.name === "mobile-portrait") {
+      await page.screenshot({
+        path: `${SCREENSHOT_DIR}/landscape-loading.png`,
+        scale: "css",
+      });
+    }
+    firstQuote.resolve();
+    await expect(page.locator("#flip")).toBeEnabled();
     if (testInfo.project.name === "mobile-portrait") {
       await captureLayout(page, "landscape.png");
     }

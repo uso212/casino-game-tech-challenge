@@ -1,0 +1,95 @@
+{
+  "task": "e2e-perf-verify",
+  "branch": "feat/e2e-perf-verify",
+  "candidate": "409f487338fd3805e2913a9cbbe698a25803fc10",
+  "verify": {
+    "unitPassed": 96,
+    "unitSkipped": 0,
+    "unitFailed": 0,
+    "command": "npm run verify",
+    "errors": 0,
+    "filesPassed": 10
+  },
+  "e2e": {
+    "turbo": "Captured a changed frame from the coin region before settlement and verified one wager and one acknowledgement.",
+    "routedWebSocketPassed": 28,
+    "pageErrors": 0,
+    "quoteRecovery": "Simulated hidden/visible lifecycle and elapsed wall time. Verified the new quote ID was used for the first explicit wager.",
+    "projects": {
+      "desktop": 16,
+      "mobile-portrait": 16
+    },
+    "passed": 32,
+    "command": "npm run test:e2e -- --config tests/e2e/isolated.config.ts --workers=2",
+    "skipped": 0,
+    "consoleErrors": 0,
+    "preview": "Temporary config used port 14173 because an unrelated older preview occupied 4173. The config was removed after verification.",
+    "failed": 0,
+    "liveWebSocketPassed": 4,
+    "durationSeconds": 37.2,
+    "landscapeLoading": "Held the first quote until the Pixi canvas was visible. Both Edge projects confirmed the loading pill fit vertically inside the top bar at 844x390."
+  },
+  "coldLoad": {
+    "playableSamplesMs": [
+      2226,
+      2416,
+      2363,
+      2438,
+      2744
+    ],
+    "throttle": {
+      "downloadMbps": 1.6,
+      "uploadMbps": 0.75,
+      "latencyMs": 150,
+      "cpuRate": 4
+    },
+    "browser": "msedge",
+    "command": "npm run perf:cold -- --out <temp>/gf-cold-load.json",
+    "summary": {
+      "runs": 5,
+      "medianTimeToFirstVisibleCanvasMs": 2376,
+      "minTimeToFirstVisibleCanvasMs": 2213,
+      "maxTimeToFirstVisibleCanvasMs": 2683,
+      "medianTimeToPlayableMs": 2416,
+      "minTimeToPlayableMs": 2226,
+      "maxTimeToPlayableMs": 2744,
+      "medianWsFirstQuoteMs": 1356,
+      "criticalTransferKiBGz": 162.05,
+      "totalTransferKiBGz": 162.05
+    },
+    "browserVersion": "158.0.4370.61",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "candidate": "b6504dc219b0201f0c933f8c3a5d4ad601cc7e28"
+  },
+  "screenshots": [
+    {
+      "path": "plan/screenshots/portrait-idle.png",
+      "viewport": "390x844",
+      "finding": "The high-contrast coin sits above a full-width bottom-center Flip control. The dock and header are fully visible."
+    },
+    {
+      "path": "plan/screenshots/portrait-settled.png",
+      "viewport": "390x844",
+      "finding": "The result wraps to its own line and the updated balance is visible. The taller dock still clears the coin."
+    },
+    {
+      "path": "plan/screenshots/landscape.png",
+      "viewport": "844x390",
+      "finding": "A compact three-column dock keeps Flip centered and preserves clearance below the coin and its shadow."
+    },
+    {
+      "path": "plan/screenshots/desktop.png",
+      "viewport": "1280x720",
+      "finding": "The coin and dock align on the centerline. The dock remains compact and the stage has generous surrounding space."
+    },
+    {
+      "path": "plan/screenshots/landscape-loading.png",
+      "viewport": "844x390",
+      "finding": "The Fetching quote pill is centered in the top bar. The coin and its shadow remain fully visible above the dock."
+    }
+  ],
+  "openRisks": []
+}
