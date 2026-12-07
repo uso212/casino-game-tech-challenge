@@ -236,13 +236,29 @@
   },
   "usage_budget": {
     "agy": {
-      "weekly_used_percent": 2,
+      "weekly_used_percent": 34,
+      "weekly_resets_on": "2026-12-12",
+      "reset_available": false,
+      "short_tasks_only": false,
+      "updated_on": "2026-12-06",
+      "five_hour_used_percent": 5,
+      "five_hour_resets_at": "2026-12-07T04:22:27+00:00"
+    },
+    "codex": {
+      "weekly_used_percent": 62.0,
       "weekly_resets_on": "2026-12-12",
       "reset_available": false,
       "short_tasks_only": false,
       "updated_on": "2026-12-05",
-      "five_hour_used_percent": 4,
-      "five_hour_resets_at": "2026-12-06T06:24:20+00:00"
+      "five_hour_used_percent": 0.0
+    },
+    "claude": {
+      "weekly_used_percent": 98.0,
+      "weekly_resets_on": "2026-12-12",
+      "reset_available": false,
+      "short_tasks_only": true,
+      "updated_on": "2026-12-05",
+      "five_hour_used_percent": 0.0
     }
   }
 }
