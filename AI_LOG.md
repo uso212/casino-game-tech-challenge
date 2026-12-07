@@ -232,12 +232,12 @@ Append-only log of AI proposals, dispositions (`kept` | `changed` | `rejected`),
 - **Verification:** Dispatched follow-up `task_efe5fc807fe6` to `layout-ui-hud`, which updated the landscape media query in `src/styles/coinflip.css` (`809e3f0`) so `.loading-bar` renders as a compact inline pill centered inside `.topbar`; `e2e-perf-verify` (`task_1b9500358623`, `672f38d`) re-verified `npm run verify` (`96/96` unit tests), `32/32` Edge E2E tests (`0` console/page errors), and `plan/screenshots/landscape-loading.png` confirming the coin and shadow remain unobstructed.
 - **Related D-##:** `D-15`
 
-## AI-24 PR #7 CHANGES_REQUESTED: Fallback Audio Mute and First-Flip E2E Isolation
+## AI-24 PR #7 CHANGES_REQUESTED: Fallback Audio Mute and First-Flip Cue Attribution
 
 - **Tool:** PR #7 reviewer
 - **Prompt/context:** Review of the first-flip fallback audio and tier-spanning quick-bet changes in PR #7.
-- **Proposed:** Merge the fallback audio path without routing its `GainNode` through mute control, and keep the first-Flip Edge E2E test dependent on shared test state.
+- **Proposed:** Merge the fallback audio path without routing its `GainNode` through mute control, and keep a first-Flip Edge E2E assertion that could pass on any buffered audio source.
 - **Disposition:** `rejected`
-- **Why:** Review requested changes for a P1 mute-control gap in the fallback `GainNode` path and a P2 first-Flip E2E isolation issue.
-- **Verification:** Fixed the GainNode mute routing in `5edf1c9` and isolated the first-Flip Edge test in `69a873b`; verified with 98 unit tests, 36 Edge E2E tests, and a negative control.
+- **Why:** Review requested changes for a P1 mute-control gap in the fallback `GainNode` path and a P2 cue-attribution gap: the old test accepted any buffered source on a running `AudioContext`, so a later Land or Win cue could satisfy polling even if the Flip cue was dropped.
+- **Verification:** Fixed the GainNode mute routing in `5edf1c9`; updated the Edge test in `69a873b` to hold the lazy `@pixi/sound` chunk while asserting the `160 ms` Flip cue. Verified with 98 unit tests, 36 Edge E2E tests, and a negative control.
 - **Related D-##:** `D-17`
