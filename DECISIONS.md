@@ -103,3 +103,17 @@ Append-only architectural and engineering decisions for the casino coin-flip cha
 - **Why:** Prevents DevTools tampering (editing DOM, localStorage, or JS state cannot alter server-settled outcomes or balances) and isolates real-money identity to an authenticated WebSocket handshake token.
 - **Evidence:** `src/domain/reducer.ts` (server-snapshot-driven transitions), `src/contracts/protocol.ts`, `KNOWN_GAPS.md` (real-money auth omission).
 - **Revisit:** When integrating production JWT/OAuth token exchange into `BrowserWebSocketPort.ts`.
+
+## D-15 Full-Viewport Procedural Game-Feel, Visible 140 ms Turbo & Zero-Allocation Resize
+- **Decision:** Move to a full-viewport (`100dvh × 100vw`) mobile-first stage with floating top HUD (inline SVG `#mute` toggle) and bottom-center action dock (split Heads/Tails pill, bet/quote/Turbo strip, payout count-up, balance squeeze), zero-allocation resize procedural Pixi background + dock-aware coin centering, visible `~140 ms` 1-turn Turbo spin (retaining immediate `skip()`), and procedural WebAudio `"land"`, `"tier_up"`, and `"tier_down"` cues.
+- **Alternatives:** Shipping external PNG/MP3 asset bundles, keeping `0 ms` instant Turbo snaps, or allocating `new Graphics()` / `new FillGradient()` inside `app.renderer` `"resize"` listeners.
+- **Why:** Procedural Pixi graphics, CSS/inline SVG, and procedural WebAudio keep throttled cold-load transfer at `162.05 KiB gz` (`2416 ms` median playable, well under the `3000 ms` budget); zero-allocation resize prevents GPU texture leaks across repeated portrait ↔ landscape switches; visible `~140 ms` Turbo spin ensures players clearly see the flip even when landing on the same face.
+- **Evidence:** Commits `5c4c387`, `809e3f0`, `3d0949ba`, `672f38d`; `npm run verify` (`96/96` unit tests), `32/32` Edge E2E tests (`0` console/page errors), `npm run perf:cold` (`2416 ms` median, `162.05 KiB gz`), and `plan/screenshots/{portrait-idle,portrait-settled,landscape,landscape-loading,desktop}.png`.
+- **Revisit:** If custom sprite-atlas or external audio packs are added post-ready via lazy loading.
+
+## D-16 Tab-Switch Expired-Quote Recovery & Proactive Foreground Refresh
+- **Decision:** Clear expired quotes and re-issue (`issueQuote({ ...state, quote: null })`) inside `FLIP_REQUESTED` when `isQuoteExpired(...)` is true, and dispatch `QUOTE_EXPIRED` in `CompositionRoot.#onVisibilityChange` when returning to a visible tab with a stale quote (`Date.parse(state.quote.expiresAt) <= clock.now()`).
+- **Alternatives:** Leaving `FLIP_REQUESTED` as a silent no-op on expired quotes or waiting solely for `SET_BET` / `quote_deadline` timers (which throttle in background tabs).
+- **Why:** Prevents `#flip` from staying enabled while silently doing nothing after a player returns from a backgrounded tab whose quote expired while timers were throttled.
+- **Evidence:** Commit `b6504dc2`; unit tests in `tests/unit/domain/reducer.test.ts` and `tests/unit/app/composition-root.test.ts`; E2E expired-quote recovery test in `tests/e2e/faults.spec.ts` (`32/32` Edge E2E passing).
+- **Revisit:** If server quote TTL or background tab lifecycle handling changes.

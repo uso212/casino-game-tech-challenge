@@ -48,3 +48,12 @@ Run `run_87fcbecbc726` (Orca, local, worktree `current`). Planning only; no app 
 | O-29 | 01:48 | W4 (9960948) + T4 (PASS: 93/93 unit, 28/28 Edge E2E, 5 before/after throttled runs) + D4 (PR #5 at f814479) -> R4 (agy neon medium, MSI) APPROVED (0 blockers, 0 majors, 4 minors). Auto-merged PR #5 into main; starting Wave 4 (F5 docs/m5-deliverables) | PR #5, R4_review.json |
 | O-30 | 01:58 | W5 (41a3637, PR #6) + T5 (PASS) -> R5 (agy neon medium, MSI) Visual PASS, CHANGES_REQUESTED on docs (7 major, 1 minor: file:/// links, RoundPhase/port/protocol names, /games/coinflip URL, TODO(evidence) + 20-game/uncertainty). Dispatching F5_fix1 | PR #6, R5_review.json |
 | O-31 | 02:05 | F5_fix1 (`ae071c4`) resolved all 8 R5 findings -> R5b (`agy` `gemini-4-neon-medium`, MSI Jona) `APPROVED` (0 findings) -> `pr_auto_merge.py` merged PR #6 (`ce8a55b`) to `main` and deleted `docs/m5-deliverables`. Proceeding to Finish Clean + Final Report. | PR #6, `ce8a55b` |
+
+## Game-Feel & Polish Run (run_b663e953c621)
+
+| ID | Time (local) | Event | Evidence |
+|---|---|---|---|
+| O-32 | 21:05 | User approved Mode 2 multi-computer plan (`local` + `MSI Jona`). Wave 1 started in parallel: `layout-ui-hud` (`agy` `gemini-4-hydrogen` `medium`, `local`, `5c4c387`) and `pixi-audio-feel` (`codex` `gpt-6.2-sol` `low`, `MSI Jona`, `3d0949ba`). | `.orca/tasks/game_feel_polish_plan.md` |
+| O-33 | 21:11 | Wave 2 `reducer-composition-fix` (`agy` `gemini-4-hydrogen` `medium`, `local`, `b6504dc2`) merged Wave 1 branches, fixed expired-quote `FLIP_REQUESTED` + `visibilitychange` refresh, wired `"land"`/`"tier_up"`/`"tier_down"` cues, and added unit tests. | `b6504dc2` |
+| O-34 | 21:21 | Wave 3 `e2e-perf-verify` (`codex` `gpt-6.2-sol` `low`, `local`) passed `96` unit + `32` Edge E2E + `2416 ms` cold load (`162.05 KiB gz`) but flagged open risk: landscape `.loading-bar` briefly crossed upper coin. Dispatched fix `task_efe5fc807fe6` (`809e3f0`) and re-verified (`672f38d`, `landscape-loading.png`, `0` open risks). | `.orca/tasks/gf_w3_e2e_perf_verify_report.json` |
+| O-35 | 21:25 | `docs-known-gaps` (`codex` `gpt-6-luna` `low`, `MSI Jona`, `9aa940a`) documented `INSUFFICIENT_BALANCE` gap in `KNOWN_GAPS.md`. Merged to `main` (`a3c03bd`), verified `npm run verify`, cleaned all 5 worktrees/branches, and pushed `Docs/Reports/Game_Feel_And_Polish_Final_Report.md` (`c079ade`). | `Docs/Reports/Game_Feel_And_Polish_Final_Report.md` |

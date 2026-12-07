@@ -221,3 +221,13 @@ Append-only log of AI proposals, dispositions (`kept` | `changed` | `rejected`),
 - **Why:** R5 returned `CHANGES_REQUESTED` for 7 major and 1 minor doc findings: (1) `ARCHITECTURE.md` used old phase/port names instead of `RoundPhase` (`Idle`, `Requesting`, `Presenting`, `Acknowledging`, `Settled`, `Recovering`) and `src/contracts/ports.ts` ports (`SocketPort`, `ClockPort`, `AudioPort`, `PresenterPort`, `Store`, `SessionStorageAdapter`); (2) `DECISIONS.md` `D-14` listed nonexistent `bet_ack`/`result`/`resumed` message types instead of `welcome`, `quote`, `round`, `open_round`, `acked`, `balance`, `balance_changed`, `quote_changed`; (3) `D-02`/`D-03`/`D-04` retained `TODO(evidence)` placeholders; (4) `README.md` listed `?ws=ws://localhost:8080/ws` instead of `?ws=ws://localhost:8080/games/coinflip`; and (5) `README.md`, `ARCHITECTURE.md`, and `PERFORMANCE.md` contained hardcoded `file:///` links.
 - **Verification:** Updated `ARCHITECTURE.md`, `DECISIONS.md`, `README.md`, and `PERFORMANCE.md` with exact code-verified names, repo-relative links, and concrete evidence; grepped all 6 M5 docs to confirm zero `file:///` links and zero `TODO(` placeholders; ran `npm run verify`.
 - **Related D-##:** `D-02`, `D-03`, `D-04`, `D-09`, `D-14`
+
+## AI-23 Verification Rejection on Landscape Loading Overlay Position (`run_b663e953c621`)
+
+- **Tool:** `e2e-perf-verify` (`codex` / `gpt-6.2-sol` / `low`)
+- **Prompt/context:** Verification of the combined Wave 1 + Wave 2 candidate (`b6504dc2`) across portrait (`390×844`), landscape (`844×390`), and desktop (`1280×720`).
+- **Proposed:** Ship `5c4c387` with `.loading-bar` positioned below `.topbar` in landscape (`844×390`).
+- **Disposition:** `rejected`
+- **Why:** `e2e-perf-verify` flagged an open risk that in landscape (`844×390`), the transient `Fetching quote...` loading overlay briefly crossed the upper coin before clearing.
+- **Verification:** Dispatched follow-up `task_efe5fc807fe6` to `layout-ui-hud`, which updated the landscape media query in `src/styles/coinflip.css` (`809e3f0`) so `.loading-bar` renders as a compact inline pill centered inside `.topbar`; `e2e-perf-verify` (`task_1b9500358623`, `672f38d`) re-verified `npm run verify` (`96/96` unit tests), `32/32` Edge E2E tests (`0` console/page errors), and `plan/screenshots/landscape-loading.png` confirming the coin and shadow remain unobstructed.
+- **Related D-##:** `D-15`
