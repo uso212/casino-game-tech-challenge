@@ -39,9 +39,9 @@ test("the first Flip starts Web Audio and settles exactly one round", async ({
   const errors = attachErrorListeners(page);
   const mock = await installMockSocket(page);
   await page.addInitScript(() => {
-    const playbackContexts: AudioContext[] = [];
-    Object.defineProperty(window, "flipPlaybackContexts", {
-      value: playbackContexts,
+    const playback: { context: AudioContext; duration: number }[] = [];
+    Object.defineProperty(window, "flipPlayback", {
+      value: playback,
     });
     const createBufferSource = AudioContext.prototype.createBufferSource;
     AudioContext.prototype.createBufferSource = function (this: AudioContext) {
@@ -49,27 +49,47 @@ test("the first Flip starts Web Audio and settles exactly one round", async ({
       const start = source.start.bind(source);
       source.start = (...args) => {
         start(...args);
-        if (source.buffer) playbackContexts.push(this);
+        if (source.buffer) {
+          playback.push({ context: this, duration: source.buffer.duration });
+        }
       };
       return source;
     };
   });
-  const hasRunningPlayback = () =>
+  const firstPlayback = () =>
     page.evaluate(() => {
-      const contexts = Reflect.get(
-        window,
-        "flipPlaybackContexts",
-      ) as AudioContext[];
-      return contexts.some((context) => context.state === "running");
+      const [first] = Reflect.get(window, "flipPlayback") as {
+        context: AudioContext;
+        duration: number;
+      }[];
+      return first && { state: first.context.state, duration: first.duration };
     });
 
   await page.goto("/");
   const flip = page.locator("#flip");
   await expect(flip).toBeEnabled();
-  expect(await hasRunningPlayback()).toBe(false);
+  expect(await firstPlayback()).toBeUndefined();
 
-  await flip.click();
-  await expect.poll(hasRunningPlayback).toBe(true);
+  // Hold the lazy audio chunk requested by the gesture, regardless of its hash.
+  const audioChunk = Promise.withResolvers<void>();
+  let heldScriptRequests = 0;
+  await page.route("**/assets/*.js", async (route) => {
+    heldScriptRequests += 1;
+    await audioChunk.promise;
+    await route.continue();
+  });
+
+  try {
+    await flip.click();
+    await expect.poll(() => heldScriptRequests).toBeGreaterThan(0);
+    // The 160 ms flip cue must be the first source, ahead of land and win.
+    await expect.poll(firstPlayback).toEqual({
+      state: "running",
+      duration: expect.closeTo(0.16, 4),
+    });
+  } finally {
+    audioChunk.resolve();
+  }
   await expect(page.locator("#result")).toHaveText("heads · Payout 19.5");
   expect(
     mock.sent.filter((message) => message.type === "place_round"),
