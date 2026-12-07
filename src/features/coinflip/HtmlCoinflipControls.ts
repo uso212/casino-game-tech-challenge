@@ -8,6 +8,7 @@ import type {
 import { computeProjectedPayout } from "../../domain/index.ts";
 
 const amount = new Intl.NumberFormat("en-US", { maximumFractionDigits: 8 });
+const PAYOUT_COUNT_UP_MS = 400;
 
 function requiredElement<T extends HTMLElement>(id: string): T {
   const element = document.getElementById(id);
@@ -30,6 +31,7 @@ export class HtmlCoinflipControls {
   readonly #listeners = new AbortController();
   readonly #heads = requiredElement<HTMLButtonElement>("pick-heads");
   readonly #tails = requiredElement<HTMLButtonElement>("pick-tails");
+  readonly #pickPill: HTMLElement | null;
   readonly #bet = requiredElement<HTMLInputElement>("bet");
   readonly #chips = document.querySelectorAll<HTMLButtonElement>("[data-bet]");
   readonly #flip = requiredElement<HTMLButtonElement>("flip");
@@ -37,11 +39,17 @@ export class HtmlCoinflipControls {
   readonly #mute = document.getElementById("mute") as HTMLButtonElement | null;
   readonly #takeover = requiredElement<HTMLButtonElement>("takeover");
   readonly #balance = requiredElement("balance");
+  readonly #balancePill: HTMLElement | null;
   readonly #quote = requiredElement("quote");
   readonly #result = requiredElement("result");
   readonly #status = requiredElement("round-status");
   readonly #audio: AudioPort | undefined;
   #stageReady = true;
+  #lastBalance: number | null = null;
+  #lastQuotedBet: number | null = null;
+  #lastQuotedMultiplier: number | null = null;
+  #animatedRoundId: string | null = null;
+  #payoutRafId: number | null = null;
 
   constructor(
     store: Store<RoundState> & { dispatch(event: RoundEvent): void },
@@ -49,6 +57,15 @@ export class HtmlCoinflipControls {
     audio?: AudioPort,
   ) {
     this.#audio = audio;
+    this.#pickPill =
+      typeof this.#heads.closest === "function"
+        ? this.#heads.closest<HTMLElement>(".pick-pill")
+        : null;
+    this.#balancePill =
+      typeof this.#balance.closest === "function"
+        ? this.#balance.closest<HTMLElement>(".balance-pill")
+        : null;
+
     const dispatch = (event: RoundEvent): void => store.dispatch(event);
     const unlockAudio = (event?: Event): void => {
       if (!event || event.isTrusted) {
@@ -69,6 +86,7 @@ export class HtmlCoinflipControls {
       (event) => {
         unlockAudio(event);
         this.#audio?.play("click");
+        this.#triggerPulseClass(this.#heads, "is-pick-pop");
         dispatch({ type: "SELECT_PICK", pick: "heads" });
       },
       options,
@@ -78,6 +96,7 @@ export class HtmlCoinflipControls {
       (event) => {
         unlockAudio(event);
         this.#audio?.play("click");
+        this.#triggerPulseClass(this.#tails, "is-pick-pop");
         dispatch({ type: "SELECT_PICK", pick: "tails" });
       },
       options,
@@ -154,6 +173,7 @@ export class HtmlCoinflipControls {
       "aria-pressed",
       String(state.selectedPick === "tails"),
     );
+    this.#pickPill?.setAttribute("data-pick", state.selectedPick);
     this.#turbo.checked = state.turbo;
     const showRecoveryRetry =
       state.phase === "Recovering" &&
@@ -179,17 +199,48 @@ export class HtmlCoinflipControls {
     const quote =
       validBet && state.quote?.bet === state.bet ? state.quote : null;
     this.#flip.disabled =
-      !this.#stageReady || betDisabled || state.balance === null || quote === null;
+      !this.#stageReady ||
+      betDisabled ||
+      state.balance === null ||
+      quote === null;
 
+    if (
+      state.balance !== null &&
+      this.#lastBalance !== null &&
+      state.balance !== this.#lastBalance
+    ) {
+      this.#triggerPulseClass(
+        this.#balancePill ?? this.#balance,
+        "is-squeezing",
+      );
+    }
+    this.#lastBalance = state.balance;
     this.#balance.textContent =
       state.balance === null ? "—" : amount.format(state.balance);
+
+    if (quote) {
+      if (
+        this.#lastQuotedBet !== null &&
+        this.#lastQuotedMultiplier !== null &&
+        quote.bet !== this.#lastQuotedBet &&
+        quote.multiplier !== this.#lastQuotedMultiplier
+      ) {
+        if (quote.multiplier > this.#lastQuotedMultiplier) {
+          this.#triggerPulseClass(this.#quote, "is-tier-up", "is-tier-down");
+        } else {
+          this.#triggerPulseClass(this.#quote, "is-tier-down", "is-tier-up");
+        }
+      }
+      this.#lastQuotedBet = quote.bet;
+      this.#lastQuotedMultiplier = quote.multiplier;
+    }
+
     this.#quote.textContent = quote
       ? `${amount.format(quote.multiplier)}× · Projected payout ${amount.format(computeProjectedPayout(state.bet, quote.multiplier))}`
       : "Awaiting quote";
-    this.#result.textContent =
-      state.activeRound && state.phase !== "Presenting"
-        ? `${state.activeRound.result} · Payout ${amount.format(state.activeRound.payout)}`
-        : "—";
+
+    this.#renderResult(state);
+
     this.#status.textContent = state.sessionReplaced
       ? "Session opened in another tab."
       : state.isSlow
@@ -210,9 +261,83 @@ export class HtmlCoinflipControls {
                     : ""));
   }
 
-  /** Removes input listeners. */
+  /** Removes input listeners and cancels pending animations. */
   destroy(): void {
+    this.#cancelPayoutCountUp();
     this.#listeners.abort();
+  }
+
+  #renderResult(state: RoundState): void {
+    if (!state.activeRound || state.phase === "Presenting") {
+      this.#cancelPayoutCountUp();
+      this.#animatedRoundId = null;
+      this.#result.textContent = "—";
+      return;
+    }
+
+    const { id, result, payout } = state.activeRound;
+    if (this.#animatedRoundId === id) {
+      return;
+    }
+    this.#animatedRoundId = id;
+    this.#cancelPayoutCountUp();
+
+    if (
+      payout > 0 &&
+      !state.turbo &&
+      typeof requestAnimationFrame === "function" &&
+      typeof performance !== "undefined"
+    ) {
+      const startMs = performance.now();
+      const tick = (nowMs: number): void => {
+        const progress = Math.min(1, (nowMs - startMs) / PAYOUT_COUNT_UP_MS);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        const current =
+          progress >= 1 ? payout : Number((payout * eased).toFixed(2));
+        this.#result.textContent = `${result} · Payout ${amount.format(current)}`;
+        if (progress < 1) {
+          this.#payoutRafId = requestAnimationFrame(tick);
+        } else {
+          this.#payoutRafId = null;
+        }
+      };
+      this.#result.textContent = `${result} · Payout 0`;
+      this.#payoutRafId = requestAnimationFrame(tick);
+      return;
+    }
+
+    this.#result.textContent = `${result} · Payout ${amount.format(payout)}`;
+  }
+
+  #cancelPayoutCountUp(): void {
+    if (
+      this.#payoutRafId !== null &&
+      typeof cancelAnimationFrame === "function"
+    ) {
+      cancelAnimationFrame(this.#payoutRafId);
+    }
+    this.#payoutRafId = null;
+  }
+
+  #triggerPulseClass(
+    element: HTMLElement,
+    className: string,
+    clearClass?: string,
+  ): void {
+    if (!element.classList) return;
+    if (clearClass) {
+      element.classList.remove(clearClass);
+    }
+    element.classList.remove(className);
+    void element.offsetWidth;
+    element.classList.add(className);
+    element.addEventListener(
+      "animationend",
+      () => {
+        element.classList.remove(className);
+      },
+      { once: true, signal: this.#listeners.signal },
+    );
   }
 
   #syncMuteButton(): void {
@@ -223,6 +348,5 @@ export class HtmlCoinflipControls {
       "aria-label",
       muted ? "Unmute sound" : "Mute sound",
     );
-    this.#mute.textContent = muted ? "Sound Off" : "Sound On";
   }
 }

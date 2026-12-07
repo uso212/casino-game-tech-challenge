@@ -12,6 +12,11 @@
   </head>
   <body>
     <main id="app">
+      <div class="stage">
+        <div id="pixi-container" aria-hidden="true"></div>
+        <div id="coin-stage" aria-live="polite">Ready</div>
+      </div>
+
       <header class="topbar">
         <h1>Coin Flip</h1>
         <div class="topbar-meta">
@@ -22,7 +27,33 @@
             aria-pressed="false"
             aria-label="Mute sound"
           >
-            Sound On
+            <svg
+              class="mute-icon"
+              viewBox="0 0 24 24"
+              width="22"
+              height="22"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <polygon
+                points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"
+                fill="currentColor"
+                stroke="none"
+              />
+              <path
+                class="mute-wave mute-wave-1"
+                d="M15.54 8.46a5 5 0 0 1 0 7.07"
+              />
+              <path
+                class="mute-wave mute-wave-2"
+                d="M18.36 5.64a9 9 0 0 1 0 12.73"
+              />
+              <line class="mute-slash" x1="22" y1="2" x2="2" y2="22" />
+            </svg>
           </button>
         </div>
       </header>
@@ -41,16 +72,38 @@
         <span class="loading-label" data-loading-label>Loading shell…</span>
       </div>
 
-      <div class="layout">
-        <div class="stage">
-          <div id="pixi-container" aria-hidden="true"></div>
-          <div id="coin-stage" aria-live="polite">Ready</div>
+      <section class="controls" aria-label="Betting controls">
+        <div class="hud-info">
+          <p id="quote" aria-live="polite">Awaiting quote</p>
+          <p class="result-line">Result <output id="result">—</output></p>
+          <p id="round-status" role="status">Connecting…</p>
+          <button type="button" id="takeover" hidden>Use this tab</button>
         </div>
 
-        <section class="controls" aria-label="Betting controls">
-          <fieldset>
-            <legend>Pick a side</legend>
-            <div class="row">
+        <div class="bet-strip">
+          <label class="sr-only" for="bet">Bet</label>
+          <input
+            type="number"
+            id="bet"
+            step="any"
+            min="0"
+            inputmode="decimal"
+            aria-label="Bet amount"
+            required
+          />
+          <button type="button" data-bet="1" aria-label="Bet 1">1</button>
+          <button type="button" data-bet="5" aria-label="Bet 5">5</button>
+          <button type="button" data-bet="10" aria-label="Bet 10">10</button>
+          <label class="toggle">
+            <input type="checkbox" id="turbo" /> Turbo
+          </label>
+        </div>
+
+        <div class="action-stack">
+          <fieldset class="pick-group">
+            <legend class="sr-only">Pick a side</legend>
+            <div class="pick-pill" data-pick="heads">
+              <span class="pick-pill-indicator" aria-hidden="true"></span>
               <button type="button" id="pick-heads" aria-pressed="true">
                 Heads
               </button>
@@ -60,39 +113,9 @@
             </div>
           </fieldset>
 
-          <div>
-            <label for="bet">Bet</label>
-            <div class="row">
-              <input
-                type="number"
-                id="bet"
-                step="any"
-                min="0"
-                inputmode="decimal"
-                required
-              />
-              <button type="button" data-bet="1" aria-label="Bet 1">1</button>
-              <button type="button" data-bet="5" aria-label="Bet 5">5</button>
-              <button type="button" data-bet="10" aria-label="Bet 10">
-                10
-              </button>
-            </div>
-          </div>
-
-          <p id="quote" aria-live="polite">Awaiting quote</p>
-
-          <div class="row">
-            <button type="button" id="flip" disabled>Flip</button>
-            <label class="toggle">
-              <input type="checkbox" id="turbo" /> Turbo
-            </label>
-          </div>
-
-          <p class="result-line">Result <output id="result">—</output></p>
-          <p id="round-status" role="status">Connecting…</p>
-          <button type="button" id="takeover" hidden>Use this tab</button>
-        </section>
-      </div>
+          <button type="button" id="flip" disabled>Flip</button>
+        </div>
+      </section>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>
