@@ -215,18 +215,24 @@ describe("PixiSoundAdapter", () => {
   it("plays the first cue via fallback AudioContext when unlock() and play() are called before @pixi/sound loads", async () => {
     const resume = vi.fn().mockResolvedValue(undefined);
     const close = vi.fn().mockResolvedValue(undefined);
-    const connect = vi.fn();
+    const sourceConnect = vi.fn();
     const start = vi.fn();
     const sourceNode = {
       buffer: null as AudioBuffer | null,
-      connect,
+      connect: sourceConnect,
       start,
+    };
+    const gainConnect = vi.fn();
+    const gainNode = {
+      gain: { value: 1 },
+      connect: gainConnect,
     };
     const destination = {};
     const createBuffer = vi.fn((_channels: number, length: number) => ({
       getChannelData: () => new Float32Array(length),
     }));
     const createBufferSource = vi.fn(() => sourceNode);
+    const createGain = vi.fn(() => gainNode);
     const AudioContextStub = vi.fn(function (this: Record<string, unknown>) {
       this.state = "suspended";
       this.sampleRate = 44_100;
@@ -235,6 +241,7 @@ describe("PixiSoundAdapter", () => {
       this.close = close;
       this.createBuffer = createBuffer;
       this.createBufferSource = createBufferSource;
+      this.createGain = createGain;
     });
     vi.stubGlobal("AudioContext", AudioContextStub);
 
@@ -244,11 +251,53 @@ describe("PixiSoundAdapter", () => {
 
     expect(mockSound.play).not.toHaveBeenCalled();
     expect(resume).toHaveBeenCalled();
+    expect(createGain).toHaveBeenCalledTimes(1);
+    expect(gainNode.gain.value).toBe(1);
+    expect(gainConnect).toHaveBeenCalledWith(destination);
     expect(createBuffer).toHaveBeenCalledTimes(1);
     expect(createBufferSource).toHaveBeenCalledTimes(1);
     expect(sourceNode.buffer).not.toBeNull();
-    expect(connect).toHaveBeenCalledWith(destination);
+    expect(sourceConnect).toHaveBeenCalledWith(gainNode);
     expect(start).toHaveBeenCalledWith(0);
+
+    await vi.dynamicImportSettled();
+    adapter.destroy();
+  });
+
+  it("mutes in-flight fallback playback via GainNode when setMuted is called before @pixi/sound loads", async () => {
+    const gainNode = {
+      gain: { value: 1 },
+      connect: vi.fn(),
+    };
+    const sourceNode = {
+      buffer: null as AudioBuffer | null,
+      connect: vi.fn(),
+      start: vi.fn(),
+    };
+    const AudioContextStub = vi.fn(function (this: Record<string, unknown>) {
+      this.state = "running";
+      this.sampleRate = 44_100;
+      this.destination = {};
+      this.resume = vi.fn().mockResolvedValue(undefined);
+      this.close = vi.fn().mockResolvedValue(undefined);
+      this.createBuffer = vi.fn((_channels: number, length: number) => ({
+        getChannelData: () => new Float32Array(length),
+      }));
+      this.createBufferSource = vi.fn(() => sourceNode);
+      this.createGain = vi.fn(() => gainNode);
+    });
+    vi.stubGlobal("AudioContext", AudioContextStub);
+
+    const adapter = new PixiSoundAdapter({ preload: false });
+    adapter.unlock();
+    adapter.play("flip");
+    expect(gainNode.gain.value).toBe(1);
+
+    adapter.setMuted(true);
+    expect(gainNode.gain.value).toBe(0);
+
+    adapter.setMuted(false);
+    expect(gainNode.gain.value).toBe(1);
 
     await vi.dynamicImportSettled();
     adapter.destroy();

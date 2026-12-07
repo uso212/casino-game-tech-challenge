@@ -114,6 +114,7 @@ export class PixiSoundAdapter implements AudioPort {
   readonly #listeners = new AbortController();
   #sound: SoundLibrary | null = null;
   #fallbackContext: AudioContext | null = null;
+  #fallbackGain: GainNode | null = null;
   #loadPromise: Promise<SoundLibrary | null> | null = null;
   #muted: boolean;
   #unlocked = false;
@@ -210,6 +211,7 @@ export class PixiSoundAdapter implements AudioPort {
     if (this.#fallbackContext) {
       const ctx = this.#fallbackContext;
       this.#fallbackContext = null;
+      this.#fallbackGain = null;
       try {
         if (typeof ctx.close === "function") {
           void ctx.close().catch(() => undefined);
@@ -276,14 +278,30 @@ export class PixiSoundAdapter implements AudioPort {
       if (ctx.state === "suspended") {
         void ctx.resume().catch(() => undefined);
       }
+      const gain = this.#ensureFallbackGain(ctx);
+      if (!gain) return;
       const buffer = synthesizeCueBuffer(ctx, CUE_SPECS[cue]);
       if (!buffer) return;
       const source = ctx.createBufferSource();
       source.buffer = buffer;
-      source.connect(ctx.destination);
+      source.connect(gain);
       source.start(0);
     } catch {
       // Silent fallback when WebAudio playback fails in restricted environments.
+    }
+  }
+
+  #ensureFallbackGain(ctx: AudioContext): GainNode | null {
+    if (this.#fallbackGain) return this.#fallbackGain;
+    try {
+      if (typeof ctx.createGain !== "function") return null;
+      const gain = ctx.createGain();
+      gain.gain.value = this.#muted ? 0 : 1;
+      gain.connect(ctx.destination);
+      this.#fallbackGain = gain;
+      return gain;
+    } catch {
+      return null;
     }
   }
 
@@ -336,6 +354,13 @@ export class PixiSoundAdapter implements AudioPort {
   }
 
   #applyMuteState(): void {
+    if (this.#fallbackGain) {
+      try {
+        this.#fallbackGain.gain.value = this.#muted ? 0 : 1;
+      } catch {
+        // Silent fallback when GainNode is unavailable.
+      }
+    }
     if (!this.#sound) return;
     try {
       if (this.#muted) {
