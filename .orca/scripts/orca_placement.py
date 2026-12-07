@@ -50,13 +50,17 @@ def norm(path):
     return os.path.normcase(os.path.normpath(path.replace("/", os.sep))) if path else ""
 
 
-def load_config(repo_path):
+def load_full_config(repo_path):
     cfg_path = os.path.join(repo_path, ".orca", "config", "orchestrator_config.json")
     try:
         with open(cfg_path, encoding="utf-8") as handle:
-            return json.load(handle).get("placement", {})
+            return json.load(handle)
     except (OSError, ValueError):
         return {}
+
+
+def load_config(repo_path):
+    return load_full_config(repo_path).get("placement", {})
 
 
 def worktree_size_gb(repo_path):
@@ -95,8 +99,123 @@ def existing_ancestor(path):
     return path
 
 
+def _parse_csv_list(values):
+    items = []
+    for val in values or []:
+        for part in str(val).split(","):
+            part = part.strip()
+            if part and part not in items:
+                items.append(part)
+    return items
+
+
+def _active_counts_from_orca():
+    counts = {}
+    try:
+        data = run_orca(["orchestration", "worker-list"])
+    except RuntimeError:
+        return counts
+    active_states = {"active", "running", "working", "starting", "queued"}
+    for worker in walk(data):
+        if not isinstance(worker, dict) or "dispatchId" not in worker:
+            continue
+        state = str(worker.get("state") or worker.get("activity") or "").strip().lower()
+        if state not in active_states:
+            continue
+        host = str(worker.get("environment") or worker.get("host") or worker.get("on") or "local").strip()
+        counts[host] = counts.get(host, 0) + 1
+    return counts
+
+
+def _parse_active_counts(raw_pairs):
+    counts = {}
+    for pair in raw_pairs or []:
+        if "=" not in pair:
+            raise RuntimeError(f"Invalid --active-count {pair!r}; expected <host>=<N>")
+        host, count = pair.split("=", 1)
+        counts[host.strip()] = int(count.strip())
+    return counts
+
+
+def cmd_select(args):
+    full_cfg = load_full_config(args.repo_path)
+    default_max = int((full_cfg.get("parallel") or {}).get("max_workers", 3))
+    max_workers = args.max_workers if args.max_workers is not None else default_max
+    if max_workers < 1:
+        raise RuntimeError("--max-workers must be >= 1")
+    candidates = _parse_csv_list(args.candidates)
+    if not candidates:
+        candidates = ["local"]
+        try:
+            envs = run_orca(["environment", "list"])
+            for node in walk(envs):
+                name = node.get("name") or node.get("id")
+                if isinstance(name, str) and name not in candidates:
+                    candidates.append(name)
+        except RuntimeError:
+            pass
+    exclude = {h.lower() for h in _parse_csv_list(args.exclude_hosts)}
+    unhealthy = {h.lower() for h in _parse_csv_list(args.unhealthy_hosts)}
+    active_counts = _parse_active_counts(args.active_counts) if args.active_counts else _active_counts_from_orca()
+
+    eligible_non_excluded = []
+    eligible_excluded = []
+    rejected = []
+    for host in candidates:
+        key = host.lower()
+        active = active_counts.get(host, active_counts.get(key, 0))
+        if key in unhealthy:
+            rejected.append({"host": host, "reason": "unhealthy"})
+            continue
+        if active >= max_workers:
+            rejected.append({"host": host, "reason": f"at max_workers ({active}/{max_workers})"})
+            continue
+        entry = {"host": host, "active_workers": active, "max_workers": max_workers, "excluded": key in exclude}
+        if key in exclude:
+            eligible_excluded.append(entry)
+        else:
+            eligible_non_excluded.append(entry)
+
+    eligible_non_excluded.sort(key=lambda e: (e["active_workers"], e["host"].lower()))
+    eligible_excluded.sort(key=lambda e: (e["active_workers"], e["host"].lower()))
+
+    if eligible_non_excluded:
+        chosen = eligible_non_excluded[0]
+        fallback_used = False
+    elif eligible_excluded:
+        chosen = eligible_excluded[0]
+        fallback_used = True
+    else:
+        payload = {"ok": False, "selected_host": None, "rejected": rejected, "max_workers": max_workers}
+        if args.json:
+            print(json.dumps(payload, indent=2))
+        else:
+            print("error: no healthy host has worker capacity", file=sys.stderr)
+        return EXIT_OVER_BUDGET
+
+    payload = {
+        "ok": True,
+        "selected_host": chosen["host"],
+        "active_workers": chosen["active_workers"],
+        "max_workers": max_workers,
+        "excluded_fallback": fallback_used,
+        "rejected": rejected,
+    }
+    if args.json:
+        print(json.dumps(payload, indent=2))
+    else:
+        note = " (fallback to excluded host; no other healthy host available)" if fallback_used else ""
+        print(f"selected={chosen['host']} active={chosen['active_workers']}/{max_workers}{note}")
+    return EXIT_OK
+
+
 def cmd_plan(args):
-    cfg = load_config(args.repo_path)
+    full_cfg = load_full_config(args.repo_path)
+    cfg = full_cfg.get("placement", {})
+    default_max = int((full_cfg.get("parallel") or {}).get("max_workers", 3))
+    max_workers = args.max_workers if args.max_workers is not None else default_max
+    exclude = {h.lower() for h in _parse_csv_list(args.exclude_hosts)}
+    host_name = args.environment or "local"
     reserve = args.reserve_gb if args.reserve_gb is not None else cfg.get("reserve_gb", DEFAULT_RESERVE_GB)
     if args.environment and args.free_gb is None:
         print("error: --free-gb is required for a paired host: read the free space of the drive that holds "
@@ -106,24 +225,33 @@ def cmd_plan(args):
     target = "(paired host)" if args.environment else worktree_dir(args.repo_path, args.worktree_dir)
     free = args.free_gb if args.free_gb is not None else shutil.disk_usage(existing_ancestor(target)).free / 1024 ** 3
     capacity = max(0, math.floor((free - reserve) / cost)) if cost > 0 else args.workers
-    plan = [{"worker": 1, "placement": "existing checkout on the current branch"}]
-    for index in range(2, args.workers + 1):
-        fits = index - 1 <= capacity
-        plan.append({"worker": index, "placement": "new worktree" if fits else "WAIT (no disk budget)"})
+    plan = []
+    for index in range(1, args.workers + 1):
+        if index > max_workers:
+            placement = f"WAIT (exceeds max_workers={max_workers})"
+        elif index == 1:
+            placement = "existing checkout on the current branch"
+        elif index - 1 <= capacity:
+            placement = "new worktree"
+        else:
+            placement = "WAIT (no disk budget)"
+        plan.append({"worker": index, "placement": placement})
     waiting = sum(1 for row in plan if row["placement"].startswith("WAIT"))
-    result = {"host": args.environment or "local", "worktree_dir": target, "free_gb": round(free, 1),
-              "worktree_size_gb": round(cost, 2), "reserve_gb": reserve, "new_worktrees_fit": capacity,
-              "plan": plan, "waiting": waiting}
+    excluded = host_name.lower() in exclude
+    result = {"host": host_name, "excluded": excluded, "max_workers": max_workers, "worktree_dir": target,
+              "free_gb": round(free, 1), "worktree_size_gb": round(cost, 2), "reserve_gb": reserve,
+              "new_worktrees_fit": capacity, "plan": plan, "waiting": waiting}
     if args.json:
         print(json.dumps(result, indent=2))
     else:
-        print(f"host={result['host']} dir={target} free={result['free_gb']} GB worktree size={result['worktree_size_gb']} GB "
-              f"reserve={reserve} GB -> worktrees that fit: {capacity}")
+        excl_note = " [EXCLUDED]" if excluded else ""
+        print(f"host={result['host']}{excl_note} dir={target} free={result['free_gb']} GB worktree size={result['worktree_size_gb']} GB "
+              f"reserve={reserve} GB max_workers={max_workers} -> worktrees that fit: {capacity}")
         for row in plan:
             print(f"  worker {row['worker']}: {row['placement']}")
         if waiting:
             print(f"{waiting} worker(s) must wait: run cleanup for completed Tasks or free disk first.")
-    return EXIT_OVER_BUDGET if waiting else EXIT_OK
+    return EXIT_OVER_BUDGET if (waiting or excluded) else EXIT_OK
 
 
 def merged_into(repo_path, branch, target):
@@ -207,7 +335,18 @@ def main(argv=None):
     plan.add_argument("--worktree-dir", help="folder new worktrees go in (default: next to existing Orca worktrees)")
     plan.add_argument("--size-gb", type=float, help="worktree size override (default: measured from the repo)")
     plan.add_argument("--reserve-gb", type=float, help=f"space kept free on that drive (default {DEFAULT_RESERVE_GB})")
+    plan.add_argument("--exclude-hosts", action="append", default=[], help="Hosts to exclude (comma-separated or repeatable)")
+    plan.add_argument("--max-workers", type=int, help="Cap workers per host (default: parallel.max_workers)")
     plan.add_argument("--json", action="store_true")
+
+    sel = sub.add_parser("select", help="deterministically pick a healthy host (preferring non-excluded)")
+    sel.add_argument("--candidates", action="append", default=[], help="Candidate hosts (comma-separated or repeatable)")
+    sel.add_argument("--exclude-hosts", action="append", default=[], help="Implementer hosts to exclude when possible")
+    sel.add_argument("--unhealthy-hosts", action="append", default=[], help="Hosts known to be unhealthy/unreachable")
+    sel.add_argument("--active-counts", action="append", default=[], help="Override active count <host>=<N> (repeatable)")
+    sel.add_argument("--max-workers", type=int, help="Cap workers per host (default: parallel.max_workers)")
+    sel.add_argument("--json", action="store_true")
+
     clean = sub.add_parser("cleanup", help="remove worktrees of completed, merged Tasks")
     clean.add_argument("--run", required=True)
     clean.add_argument("--environment", help="paired Orca server name; omit for this machine")
@@ -215,7 +354,11 @@ def main(argv=None):
     clean.add_argument("--apply", action="store_true", help="remove; without it only lists (dry run)")
     args = parser.parse_args(argv)
     try:
-        return cmd_plan(args) if args.command == "plan" else cmd_cleanup(args)
+        if args.command == "plan":
+            return cmd_plan(args)
+        if args.command == "select":
+            return cmd_select(args)
+        return cmd_cleanup(args)
     except RuntimeError as error:
         print(f"error: {error}")
         return EXIT_ERROR

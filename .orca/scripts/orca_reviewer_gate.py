@@ -6,7 +6,43 @@ import json
 from pathlib import Path
 import orca_store as store
 from orca_common import (find_repo_root, invoke_model_cli, load_json, validate_id, save_status,
-                         validate_schema, write_json, render_task_context)
+                         validate_schema, write_json, render_task_context, route_family, usage_budget_config)
+
+
+def validate_reviewer_isolation(
+    *,
+    reviewer_dispatch_id: str | None = None,
+    implementer_dispatch_ids: list[str] | set[str] = (),
+    reviewer_family: str | None = None,
+    implementer_families: list[str] | set[str] = (),
+    config: dict | None = None,
+) -> None:
+    """Assert Reviewer is a fresh worker (never an implementer dispatch) and uses a different model family when possible."""
+    impl_dispatches = {str(d).strip() for d in implementer_dispatch_ids if d}
+    if reviewer_dispatch_id and str(reviewer_dispatch_id).strip() in impl_dispatches:
+        raise ValueError(
+            f"Reviewer isolation violation: {reviewer_dispatch_id!r} is an implementer dispatch ID."
+        )
+    impl_fams = {str(f).strip().lower() for f in implementer_families if f}
+    if reviewer_family and reviewer_family.strip().lower() in impl_fams:
+        cfg = config or {}
+        budget = usage_budget_config(cfg)
+        fallbacks = (cfg.get("provider_fallbacks") or {}).get("families") or {}
+        other_has_budget = any(
+            isinstance(row_map, dict)
+            and any(
+                fam not in impl_fams
+                and budget.get(prov)
+                and float(budget[prov].get("weekly_used_percent", 100)) < 100
+                for prov, fam in row_map.items()
+            )
+            for row_map in fallbacks.values()
+        )
+        if other_has_budget:
+            raise ValueError(
+                f"Reviewer model-family violation: reviewer family {reviewer_family!r} matches implementer "
+                f"family {sorted(impl_fams)} while another eligible family has budget."
+            )
 
 
 def review_task(repo_root: Path, task_id: str, route_key: str | None = None) -> dict:
@@ -25,6 +61,20 @@ def review_task(repo_root: Path, task_id: str, route_key: str | None = None) -> 
     route = config.get("review_routes", {}).get(route_key)
     if not route:
         raise ValueError(f"Review route is not configured: {route_key}")
+    impl_families = list(task.get("implementer_families") or [])
+    if task.get("implementer_model_family"):
+        impl_families.append(task["implementer_model_family"])
+    elif task.get("target_model_role") in (config.get("worker_routes") or {}):
+        impl_fam = route_family(config["worker_routes"][task["target_model_role"]])
+        if impl_fam:
+            impl_families.append(impl_fam)
+    validate_reviewer_isolation(
+        reviewer_dispatch_id=task.get("reviewer_dispatch_id"),
+        implementer_dispatch_ids=task.get("implementer_dispatch_ids") or ([task["dispatch_id"]] if task.get("dispatch_id") else []),
+        reviewer_family=route_family(route),
+        implementer_families=impl_families,
+        config=config,
+    )
     explicit_skills = task.get("skills")
     skills = [str(repo_root / config.get("skills_dir", ".agents/skills") / name / "SKILL.md")
               for name in dict.fromkeys(explicit_skills or [])]
@@ -42,6 +92,9 @@ Missing validation evidence must not be reported as passed.
 """
     try:  # a re-review after a retry reuses this task's settled reviewer tab instead of opening another
         reuse = store.reusable_terminal(repo_root, task_id, "reviewer")
+        impl_handles = {t.get("handle") for t in store.terminals(repo_root, task_ids=[task_id]) if t.get("role") != "reviewer"}
+        if reuse and reuse in impl_handles:
+            reuse = None
     except Exception:  # noqa: BLE001 - reuse is an optimization only
         reuse = None
     code, _, error = invoke_model_cli(route, prompt, str(repo_root),

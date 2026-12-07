@@ -53,8 +53,10 @@ The regular Claude subscription may be exhausted. Start Claude models through `a
 
 - **Definition of done per feature:** build, lint, Vitest, and Playwright (Edge) green; zero `pageerror`/`console.error`; no new `.md` edits by non-docs workers except the log entries above.
 - **Pre-flight question batch** before the first wave, and a human-visible PR list (number, base, status) kept in the plan record.
-- **Budget gate:** refresh usage before each wave, and use the cheapest capable model.
-- **Handoff on limits:** a worker that nears a limit commits and pushes first so a replacement on the same branch loses nothing.
-- **Idempotent restarts:** the PR step first checks `gh pr list --head feat/<slug>` and never opens a duplicate.
+- **Budget gate:** refresh usage before each wave (`python .orca/scripts/orca_budget.py check`), and use the cheapest capable model.
+- **Dependency & integration guard:** verify predecessors and build `integration/<slug>` via `python .orca/scripts/orca_wave_guard.py check|prepare-integration`.
+- **Placement & scope:** pick Tester/Reviewer hosts via `python .orca/scripts/orca_placement.py select --exclude-hosts <implementer_hosts> --max-workers <N>`, and verify worker file ownership/role hygiene via `python .orca/scripts/orca_scope_check.py`.
+- **Handoff on limits:** a worker that nears a limit commits and pushes first (`python .orca/scripts/orca_liveness.py check-handoff`) so a replacement on the same branch loses nothing.
+- **Idempotent PRs & cleanup:** create PRs via `python .orca/scripts/orca_pr_create.py` (checks `gh pr list --head feat/<slug>`, rebase, scope, HEAD SHA test report, `--reviewer` with `--assignee` fallback). After merge, run `python .orca/scripts/orca_pr_cleanup.py --pr <num>` to retarget stacked PRs, remove worktrees, and delete local/remote branches.
+- **Baseline & final report verification:** snapshot at run start (`orca_cleanup.py --snapshot --run <id>`), verify Finish Clean (`orca_cleanup.py --verify --run <id>`), and validate the Final Report (`python .orca/scripts/orca_report_verify.py <path>`).
 - **Hotfix lane:** a verified regression found after a PR opens goes to the same branch as a fix commit, followed by a re-test and a fresh review.
-- **Cleanup:** after the human merges a PR, delete the remote and local branch, remove the worktree, and update the dependents' base.

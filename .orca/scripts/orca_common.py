@@ -2000,3 +2000,61 @@ def frontier_route_command(config: dict, frontier_key: str | None = None) -> lis
     else:
         cmd = str(route)
     return command_argv(cmd)
+
+
+_UNAPPROVED_PLAN_RE = re.compile(
+    r"\b(?:awaiting\s+approval|pending\s+approval|not\s+approved|unapproved|rejected)\b",
+    re.IGNORECASE,
+)
+_APPROVED_PLAN_RE = re.compile(
+    r"(?:^\s*(?:#+\s*)?(?:user\s+)?(?:plan\s+)?(?:approval|status)\s*:\s*approved\b"
+    r"|^\s*approved\s+by\s*:\s*\S+"
+    r"|\(\s*approved\s*\)"
+    r"|<!--\s*orca:approved\b)",
+    re.IGNORECASE | re.MULTILINE,
+)
+
+
+def verify_plan_approved(
+    repo_root: Path,
+    task_id: str | None = None,
+    *,
+    plan_path: Path | None = None,
+) -> Path:
+    """Assert .orca/tasks/<task_id>_plan.md exists and records explicit user approval."""
+    if plan_path is None:
+        if not task_id:
+            raise ValueError("A task_id or --plan-file is required to verify plan approval")
+        plan_path = repo_root / ".orca" / "tasks" / f"{task_id}_plan.md"
+    if not plan_path.is_file():
+        raise ValueError(f"Plan file missing: {plan_path}. Write and record user approval before dispatch.")
+    text = plan_path.read_text(encoding="utf-8", errors="replace")
+    if not _APPROVED_PLAN_RE.search(text):
+        raise ValueError(f"Plan file {plan_path} does not record explicit user approval.")
+    first_line = text.splitlines()[0] if text.splitlines() else ""
+    if _UNAPPROVED_PLAN_RE.search(first_line):
+        raise ValueError(f"Plan file {plan_path} still shows unapproved status in header: {first_line!r}")
+    return plan_path
+
+
+def assert_handoff_clean_and_pushed(repo_root: Path, *, require_upstream: bool = True) -> tuple[bool, str]:
+    """Assert working tree is clean (`git status --porcelain`) and HEAD is pushed (`git rev-list @{u}..HEAD` empty)."""
+    status = subprocess.run(
+        ["git", "-C", str(repo_root), "status", "--porcelain"],
+        capture_output=True, text=True, encoding="utf-8", errors="replace", **NO_WINDOW,
+    )
+    if status.returncode != 0:
+        return False, f"git status failed: {(status.stderr or status.stdout).strip()}"
+    if status.stdout.strip():
+        return False, f"Working tree is not clean before handoff:\n{status.stdout.strip()}"
+    unpushed = subprocess.run(
+        ["git", "-C", str(repo_root), "rev-list", "@{u}..HEAD"],
+        capture_output=True, text=True, encoding="utf-8", errors="replace", **NO_WINDOW,
+    )
+    if unpushed.returncode != 0:
+        if require_upstream:
+            return False, f"No upstream branch configured for HEAD ({(unpushed.stderr or '').strip()})"
+        return True, "clean_no_upstream"
+    if unpushed.stdout.strip():
+        return False, f"Unpushed commits remain (@{{u}}..HEAD): {unpushed.stdout.strip().splitlines()}"
+    return True, "clean_and_pushed"

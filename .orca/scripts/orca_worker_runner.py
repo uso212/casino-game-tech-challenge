@@ -31,9 +31,11 @@ from orca_common import (
     NO_WINDOW,
     NATIVE_USAGE_LIMIT_STALL_S,
     USAGE_LIMIT_END_LINES,
+    assert_handoff_clean_and_pushed,
     close_terminal,
     delivery_path,
     detect_usage_limit,
+    is_linked_git_worktree,
     next_provider_fallback,
     provider_fallbacks_config, validate_worker_route, usage_budget_config,
     route_provider,
@@ -488,6 +490,23 @@ def _invoke_worker_with_fallback(
             )
 
         next_provider, next_route = next_choice
+        require_handoff_push = (
+            bool(task.get("require_pushed_handoff"))
+            or bool((config.get("liveness") or {}).get("require_pushed_handoff"))
+            or is_linked_git_worktree(repo_root)
+        )
+        if require_handoff_push:
+            handoff_ok, handoff_detail = assert_handoff_clean_and_pushed(repo_root)
+            if not handoff_ok:
+                detail = f"Handoff blocked before replacement start: {handoff_detail}"
+                _record_limit_event(repo_root, task, {
+                    "provider": current_provider, "next_provider": next_provider,
+                    "limit_reason": limit["reason"], "detail": detail,
+                }, escalate=True)
+                raise _UsageLimitExhausted(
+                    detail, reason="handoff_unpushed_or_dirty", last_provider=current_provider,
+                    providers_tried=state["tried"], reset_times=state["reset_times"],
+                )
         next_family = next_route["family"]
         resolved_model = next_route["model_id"]
         transition = f"{current_provider}:{current_family} -> {next_provider}:{next_family} -> {resolved_model}"

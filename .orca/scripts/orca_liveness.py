@@ -12,8 +12,12 @@ operator (orca_ops.py release / orca_cleanup.py --abort) stops an agent.
 
 from __future__ import annotations
 
+import argparse
 import hashlib
+import json
+import sys
 import time
+from pathlib import Path
 
 import orca_store as store
 from orca_common import (
@@ -22,7 +26,9 @@ from orca_common import (
     _agent_actively_working,
     _tail_excerpt,
     _terminal_tail,
+    assert_handoff_clean_and_pushed,
     detect_usage_limit,
+    find_repo_root,
     terminal_closed,
 )
 
@@ -105,3 +111,33 @@ def sample_running(repo_root, parent_id: str, task_ids: list[str], cfg: dict) ->
         verdicts[terminal["task_id"]] = sample(repo_root, terminal["handle"], terminal["task_id"], parent_id,
                                                stall_after_s=float(cfg["stall_after_s"]))
     return verdicts
+
+
+def assert_handoff_ready(repo_root: Path, *, require_upstream: bool = True) -> tuple[bool, str]:
+    """Assert git status --porcelain is clean and git rev-list @{u}..HEAD is empty before replacement start."""
+    return assert_handoff_clean_and_pushed(repo_root, require_upstream=require_upstream)
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="command", required=True)
+    p_handoff = sub.add_parser("check-handoff", help="Assert clean working tree and pushed commits before handoff.")
+    p_handoff.add_argument("--repo-path", type=Path, default=None)
+    p_handoff.add_argument("--no-require-upstream", action="store_true")
+    p_handoff.add_argument("--json", action="store_true")
+    args = parser.parse_args(argv)
+    if args.command == "check-handoff":
+        repo_path = (args.repo_path or find_repo_root()).resolve()
+        ok, detail = assert_handoff_ready(repo_path, require_upstream=not args.no_require_upstream)
+        if args.json:
+            print(json.dumps({"ok": ok, "detail": detail}, indent=2))
+        elif ok:
+            print(f"Handoff check PASSED: {detail}")
+        else:
+            print(f"Handoff check FAILED: {detail}", file=sys.stderr)
+        return 0 if ok else 1
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

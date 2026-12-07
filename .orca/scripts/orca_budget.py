@@ -230,6 +230,40 @@ def cmd_auto_reset(config_path: Path, *, today: date | None = None) -> int:
     return 0
 
 
+def check_budget_freshness(config: dict, *, today: date | None = None, now: datetime | None = None,
+                           providers: list[str] | None = None) -> tuple[bool, dict]:
+    """Return (ok, details) verifying that usage_budget has at least one fresh active provider and no stale entries."""
+    today = today or date.today()
+    raw = config.get("usage_budget") or {}
+    parsed = usage_budget_config(config, today=today, now=now)
+    target_providers = sorted(set(providers) & SUPPORTED_PROVIDERS) if providers else sorted(SUPPORTED_PROVIDERS)
+    active = []
+    stale = []
+    missing = []
+    for prov in target_providers:
+        if prov not in raw:
+            missing.append(prov)
+        elif parsed.get(prov) is None:
+            stale.append(prov)
+        else:
+            active.append(prov)
+    ok = bool(active) and not stale
+    return ok, {"ok": ok, "active": active, "stale": stale, "missing": missing, "checked_on": today.isoformat()}
+
+
+def cmd_check(config: dict, *, providers: list[str] | None = None, as_json: bool = False,
+              today: date | None = None, now: datetime | None = None) -> int:
+    ok, details = check_budget_freshness(config, today=today, now=now, providers=providers)
+    if as_json:
+        print(json.dumps(details, indent=2))
+    elif ok:
+        print(f"Budget fresh: active={details['active']}")
+    else:
+        print(f"Budget freshness check failed: active={details['active']} stale={details['stale']} missing={details['missing']}",
+              file=sys.stderr)
+    return 0 if ok else 1
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, help="Path to orchestrator_config.json")
@@ -253,6 +287,10 @@ def main(argv=None) -> int:
 
     p_reset = sub.add_parser("use-reset", help="Record a manual bonus reset (Codex shifts +7d; Claude keeps reset day).")
     p_reset.add_argument("--provider", required=True, choices=("codex", "claude"))
+
+    p_check = sub.add_parser("check", help="Verify usage_budget is fresh (non-stale, non-expired) before a wave.")
+    p_check.add_argument("--provider", action="append", choices=sorted(SUPPORTED_PROVIDERS))
+    p_check.add_argument("--json", action="store_true")
 
     args = parser.parse_args(argv)
     config_path = args.config or (find_repo_root() / ".orca" / "config" / "orchestrator_config.json")
@@ -283,6 +321,8 @@ def main(argv=None) -> int:
         return cmd_auto_reset(config_path)
     if args.cmd == "use-reset":
         return cmd_use_reset(config_path, args.provider)
+    if args.cmd == "check":
+        return cmd_check(_load_config(config_path), providers=args.provider, as_json=args.json)
     return 1
 
 

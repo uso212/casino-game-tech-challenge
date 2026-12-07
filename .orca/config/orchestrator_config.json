@@ -236,12 +236,12 @@
   },
   "usage_budget": {
     "agy": {
-      "weekly_used_percent": 34,
+      "weekly_used_percent": 36,
       "weekly_resets_on": "2026-12-12",
       "reset_available": false,
       "short_tasks_only": false,
       "updated_on": "2026-12-06",
-      "five_hour_used_percent": 5,
+      "five_hour_used_percent": 16,
       "five_hour_resets_at": "2026-12-07T04:22:27+00:00"
     },
     "codex": {

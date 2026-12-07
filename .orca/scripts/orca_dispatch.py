@@ -47,7 +47,9 @@ from orca_common import (  # noqa: E402
     write_json,
     checkout_snapshot,
     changes_since,
+    verify_plan_approved,
 )
+from orca_budget import check_budget_freshness  # noqa: E402
 import orca_store as store  # noqa: E402
 from orca_liveness import liveness_config, sample_running  # noqa: E402
 from orca_scheduler import Batch, owns_match, validate_dag  # noqa: E402
@@ -578,12 +580,19 @@ def main():
         raise ValueError("Unknown routing backend")
     provider_fallbacks_config(config)
     usage_budget_config(config)
+    budget_ok, budget_info = check_budget_freshness(config)
+    if not budget_ok:
+        raise ValueError(
+            f"Usage budget freshness check failed (stale={budget_info['stale']}, "
+            f"missing={budget_info['missing']}); refresh with orca_budget.py before dispatching."
+        )
     for name in config.get("required_skills", []):
         if not (repo_root / config.get("skills_dir", ".agents/skills") / name / "SKILL.md").is_file():
             raise ValueError(f"Required skill is missing: {name}")
     if args.dry_run:
         print("DRY RUN PASSED: schema and local requirements valid; routing and agents were not executed.")
         return
+    verify_plan_approved(repo_root, validate_id(supplied["task_id"]))
     main_project_worktree_id(repo_root)
     with file_lock(repo_root / ".orca/tasks/dispatch.lock"):
         if args.resume:

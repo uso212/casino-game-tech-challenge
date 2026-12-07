@@ -9,7 +9,15 @@ import time
 from pathlib import Path
 
 from check_model_updates import EFFORTS, FALLBACK_FAMILIES, model_family, resolve_fallback_model
-from orca_common import _extract_model_and_effort, route_provider, validate_worker_route
+from orca_budget import check_budget_freshness
+from orca_common import (
+    _extract_model_and_effort,
+    find_repo_root,
+    route_provider,
+    usage_budget_config,
+    validate_worker_route,
+    verify_plan_approved,
+)
 
 TIER_ORDER = {"haiku": 1, "sonnet": 2, "opus": 3}
 
@@ -71,6 +79,80 @@ def _verify_worker_turn_start(dispatch_id: str, terminal: str | None, on_env: st
     return "draft_unsubmitted"
 
 
+def _count_active_workers_on_host(target_host: str | None) -> int | None:
+    """Query `orca orchestration worker-list --json` for active workers on target_host (None if unavailable)."""
+    res = _orca_result(["orchestration", "worker-list"])
+    if not res:
+        return None
+    workers = res.get("workers") if isinstance(res, dict) else res
+    if not isinstance(workers, list):
+        return None
+    active_states = {"active", "running", "working", "starting", "queued"}
+    count = 0
+    norm_target = (target_host or "local").strip().lower()
+    for w in workers:
+        if not isinstance(w, dict):
+            continue
+        state = str(w.get("state") or w.get("activity") or "").strip().lower()
+        if state not in active_states:
+            continue
+        host = str(w.get("environment") or w.get("host") or w.get("on") or "local").strip().lower()
+        if host == norm_target:
+            count += 1
+    return count
+
+
+def _eligible_other_family_has_budget(config: dict, excluded_families: set[str]) -> bool:
+    """Return True if any provider/family outside excluded_families has remaining budget."""
+    budget = usage_budget_config(config)
+    fallbacks = (config.get("provider_fallbacks") or {}).get("families") or {}
+    for row_map in fallbacks.values():
+        if not isinstance(row_map, dict):
+            continue
+        for prov, fam in row_map.items():
+            if fam in excluded_families:
+                continue
+            entry = budget.get(prov)
+            if entry and float(entry.get("weekly_used_percent", 100)) < 100:
+                return True
+    return False
+
+
+def _enforce_reviewer_isolation(args, family: str, config: dict) -> None:
+    """Assert Reviewer is a fresh worker (never an implementer dispatch) and uses a different model family when possible."""
+    if (args.role or "").strip().lower() != "reviewer":
+        return
+    impl_dispatches = {d.strip() for d in (args.implementer_dispatches or "").split(",") if d.strip()}
+    for candidate in (args.reuse_dispatch, args.retry_of):
+        if candidate and candidate.strip() in impl_dispatches:
+            raise ValueError(
+                f"Reviewer isolation violation: dispatch {candidate!r} was an implementer dispatch; "
+                "Reviewer must be a fresh worker."
+            )
+    if args.reuse_dispatch and not impl_dispatches:
+        raise ValueError("Reviewer isolation violation: Reviewer must be a fresh worker, not --reuse-dispatch.")
+    impl_families = {f.strip().lower() for f in (args.implementer_families or "").split(",") if f.strip()}
+    if impl_families and family.lower() in impl_families:
+        if _eligible_other_family_has_budget(config, impl_families):
+            raise ValueError(
+                f"Reviewer model-family violation: reviewer family {family!r} matches implementer family "
+                f"{sorted(impl_families)} while another eligible family has budget."
+            )
+
+
+def _derive_plan_task_id(args) -> str | None:
+    if args.plan_task:
+        return args.plan_task
+    for cand in (args.run, args.task):
+        if cand:
+            return cand
+    if args.spec_file:
+        stem = Path(args.spec_file).stem
+        if stem.endswith("_spec"):
+            return stem[:-5]
+    return None
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, default=Path(".orca/config/orchestrator_config.json"))
@@ -85,6 +167,13 @@ def main(argv=None):
                         help="Enforce cheapest sufficient tier: caps at sonnet tier and rejects high/xhigh/max effort.")
     parser.add_argument("--no-verify-submit", action="store_true",
                         help="Skip automatic Python-side turn-start/draft verification after --confirm.")
+    parser.add_argument("--plan-task", help="Task ID whose .orca/tasks/<id>_plan.md must be approved.")
+    parser.add_argument("--plan-file", type=Path, help="Explicit path to approved plan Markdown file.")
+    parser.add_argument("--active-workers", type=int, help="Override active worker count on target host (for testing).")
+    parser.add_argument("--role", help="Worker role (e.g. implementer, tester, reviewer, docs).")
+    parser.add_argument("--implementer-dispatches", help="Comma-separated implementer dispatch IDs (for reviewer isolation).")
+    parser.add_argument("--implementer-families", help="Comma-separated implementer model families (for reviewer check).")
+    parser.add_argument("--reuse-dispatch", help="Dispatch ID being reused (disallowed for reviewer).")
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--task")
     source.add_argument("--spec")
@@ -131,6 +220,23 @@ def main(argv=None):
         if args.cheapest and effort in ("high", "xhigh", "max"):
             raise ValueError(f"Effort {effort!r} is disallowed with --cheapest (use low or medium)")
         validate_worker_route(route, config, task_size=args.task_size, enforce_short=True)
+        _enforce_reviewer_isolation(args, family, config)
+        if args.confirm:
+            repo_root = args.config.resolve().parents[2] if args.config.exists() else find_repo_root()
+            verify_plan_approved(repo_root, _derive_plan_task_id(args), plan_path=args.plan_file)
+            budget_ok, budget_info = check_budget_freshness(config)
+            if not budget_ok:
+                raise ValueError(
+                    f"Usage budget freshness check failed (stale={budget_info['stale']}, "
+                    f"missing={budget_info['missing']}); refresh with orca_budget.py before launching."
+                )
+            max_workers = int((config.get("parallel") or {}).get("max_workers", 3))
+            active_count = args.active_workers if args.active_workers is not None else _count_active_workers_on_host(args.on)
+            if active_count is not None and active_count >= max_workers:
+                raise ValueError(
+                    f"parallel.max_workers ({max_workers}) reached on host {args.on or 'local'!r} "
+                    f"(active={active_count})"
+                )
         agent = "antigravity" if provider == "agy" else provider
         command = ["orca", "orchestration", "worker-start", "--agent", agent, "--model", model, "--effort", effort,
                    "--worktree", args.worktree]

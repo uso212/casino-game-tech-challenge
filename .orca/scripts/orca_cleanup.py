@@ -14,6 +14,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import subprocess
 import sys
@@ -113,12 +114,176 @@ def _remove_legacy_worktree(repo_root: Path, task_id: str, force: bool) -> None:
         print(f"[orca_cleanup] Removed legacy worktree {worktree_dir.name}")
 
 
-def main():
+def _run_cmd(cmd: list[str], cwd: Path | None = None) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        cmd,
+        cwd=str(cwd) if cwd else None,
+        capture_output=True, text=True, encoding="utf-8", errors="replace", **NO_WINDOW,
+    )
+
+
+def _host_snapshot(repo_path: Path, host: str, *, runner=None) -> dict:
+    """Capture git worktree list, git branch, git branch -r, git stash list, and orca worktree list."""
+    run = runner or (lambda cmd: _run_cmd(cmd, cwd=repo_path))
+    is_local = host.lower() in ("local", "")
+
+    def git_lines(args: list[str]) -> list[str]:
+        if not is_local:
+            # Remote hosts are queried via orca worktree list; git-local commands run on local checkout.
+            return []
+        proc = run(["git", "-C", str(repo_path), *args])
+        if proc.returncode != 0:
+            return []
+        return [line.strip() for line in proc.stdout.splitlines() if line.strip()]
+
+    worktrees = []
+    if is_local:
+        wt_proc = run(["git", "-C", str(repo_path), "worktree", "list", "--porcelain"])
+        for line in wt_proc.stdout.splitlines():
+            if line.startswith("worktree "):
+                worktrees.append(line[9:].strip())
+
+    orca_cmd = ["orca", "worktree", "list", "--json"] if is_local else ["orca", "worktree", "list", "--environment", host, "--json"]
+    orca_proc = run(orca_cmd)
+    orca_trees: list[str] = []
+    if orca_proc.returncode == 0 and orca_proc.stdout.strip():
+        try:
+            data = json.loads(orca_proc.stdout)
+            stack = [data]
+            while stack:
+                node = stack.pop()
+                if isinstance(node, dict):
+                    if node.get("path") and "::" in str(node.get("id", "")):
+                        orca_trees.append(str(node["path"]))
+                    stack.extend(node.values())
+                elif isinstance(node, list):
+                    stack.extend(node)
+        except json.JSONDecodeError:
+            pass
+
+    return {
+        "host": host or "local",
+        "git_worktrees": sorted(set(worktrees)),
+        "git_branches": sorted(set(git_lines(["branch", "--format=%(refname:short)"]))),
+        "git_remote_branches": sorted(set(git_lines(["branch", "-r", "--format=%(refname:short)"]))),
+        "git_stashes": git_lines(["stash", "list"]),
+        "orca_worktrees": sorted(set(orca_trees)),
+    }
+
+
+def capture_baseline(repo_path: Path, hosts: list[str], out_path: Path, *, runner=None) -> dict:
+    payload = {
+        "hosts": {h: _host_snapshot(repo_path, h, runner=runner) for h in (hosts or ["local"])},
+    }
+    write_json(out_path, payload)
+    return payload
+
+
+def _open_pr_branches(repo_path: Path, *, runner=None, open_prs_override: list[str] | None = None) -> set[str]:
+    if open_prs_override is not None:
+        return set(open_prs_override)
+    run = runner or (lambda cmd: _run_cmd(cmd, cwd=repo_path))
+    proc = run(["gh", "pr", "list", "--state", "open", "--json", "headRefName"])
+    if proc.returncode != 0 or not proc.stdout.strip():
+        return set()
+    try:
+        return {str(item["headRefName"]) for item in json.loads(proc.stdout) if isinstance(item, dict) and item.get("headRefName")}
+    except (json.JSONDecodeError, KeyError):
+        return set()
+
+
+def verify_finish_clean(
+    repo_path: Path,
+    baseline_path: Path,
+    hosts: list[str] | None = None,
+    *,
+    runner=None,
+    open_prs_override: list[str] | None = None,
+) -> dict:
+    """Compare current state against baseline snapshot across all run hosts."""
+    baseline = load_json(baseline_path)
+    base_hosts = baseline.get("hosts") or {}
+    target_hosts = hosts or list(base_hosts.keys()) or ["local"]
+    open_pr_heads = _open_pr_branches(repo_path, runner=runner, open_prs_override=open_prs_override)
+
+    violations: dict[str, dict] = {}
+    for host in target_hosts:
+        prev = base_hosts.get(host, {})
+        curr = _host_snapshot(repo_path, host, runner=runner)
+        new_git_wt = sorted(set(curr["git_worktrees"]) - set(prev.get("git_worktrees", [])))
+        new_orca_wt = sorted(set(curr["orca_worktrees"]) - set(prev.get("orca_worktrees", [])))
+        new_stashes = sorted(set(curr["git_stashes"]) - set(prev.get("git_stashes", [])))
+        new_local_branches = sorted(set(curr["git_branches"]) - set(prev.get("git_branches", [])))
+        new_remote_branches = sorted(set(curr["git_remote_branches"]) - set(prev.get("git_remote_branches", [])))
+
+        integration_branches = [
+            b for b in (*new_local_branches, *new_remote_branches)
+            if b.startswith("integration/") or b.startswith("origin/integration/")
+        ]
+        disallowed_remote = []
+        for rb in new_remote_branches:
+            short = rb[len("origin/"):] if rb.startswith("origin/") else rb
+            if short == "HEAD" or rb.endswith("/HEAD"):
+                continue
+            if not (short.startswith("feat/") and short in open_pr_heads):
+                disallowed_remote.append(rb)
+
+        host_issues = {}
+        if new_git_wt:
+            host_issues["run_created_git_worktrees"] = new_git_wt
+        if new_orca_wt:
+            host_issues["run_created_orca_worktrees"] = new_orca_wt
+        if new_stashes:
+            host_issues["run_created_stashes"] = new_stashes
+        if integration_branches:
+            host_issues["integration_branches"] = integration_branches
+        if new_local_branches:
+            host_issues["run_created_local_branches"] = new_local_branches
+        if disallowed_remote:
+            host_issues["disallowed_remote_branches"] = disallowed_remote
+        if host_issues:
+            violations[host] = host_issues
+
+    return {"ok": len(violations) == 0, "hosts": target_hosts, "violations": violations}
+
+
+def main(argv=None):
     parser = argparse.ArgumentParser(description="Orca task cleanup (only after user confirms finished)")
-    parser.add_argument("task_id", help="Parent task ID")
+    parser.add_argument("task_id", nargs="?", help="Parent task ID")
     parser.add_argument("--abort", action="store_true", help="Kill PIDs, keep Markdown records, mark FAILED")
     parser.add_argument("--force-worktree", action="store_true", help="Force-remove a legacy worktree if one exists")
-    args = parser.parse_args()
+    parser.add_argument("--snapshot", action="store_true", help="Snapshot git/orca baseline at run start")
+    parser.add_argument("--verify", action="store_true", help="Verify Finish Clean against baseline snapshot")
+    parser.add_argument("--run", help="Run ID (used for default baseline path .orca/state/<run>_baseline.json)")
+    parser.add_argument("--baseline", type=Path, help="Explicit baseline JSON path")
+    parser.add_argument("--hosts", action="append", default=[], help="Hosts to check (comma-separated or repeatable)")
+    parser.add_argument("--repo-path", type=Path, default=None)
+    parser.add_argument("--json", action="store_true")
+    args = parser.parse_args(argv)
+
+    if args.snapshot or args.verify:
+        repo_root = (args.repo_path or find_repo_root()).resolve()
+        hosts = [h.strip() for item in args.hosts for h in item.split(",") if h.strip()] or ["local"]
+        run_key = args.run or args.task_id or "default"
+        baseline_path = args.baseline or (repo_root / ".orca" / "state" / f"{run_key}_baseline.json")
+        if args.snapshot:
+            snap = capture_baseline(repo_root, hosts, baseline_path)
+            if args.json:
+                print(json.dumps({"ok": True, "baseline": str(baseline_path), **snap}, indent=2))
+            else:
+                print(f"[orca_cleanup] Saved baseline snapshot to {baseline_path} (hosts={hosts})")
+            return 0
+        result = verify_finish_clean(repo_root, baseline_path, hosts=hosts)
+        if args.json:
+            print(json.dumps(result, indent=2))
+        elif result["ok"]:
+            print(f"[orca_cleanup] Finish Clean PASSED across hosts={result['hosts']}")
+        else:
+            print(f"[orca_cleanup] Finish Clean FAILED: {json.dumps(result['violations'])}", file=sys.stderr)
+        return 0 if result["ok"] else 1
+
+    if not args.task_id:
+        parser.error("task_id is required unless --snapshot or --verify is specified")
     validate_id(args.task_id)
 
     repo_root = find_repo_root()
