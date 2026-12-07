@@ -623,6 +623,29 @@ button:disabled {
       max(1rem, env(safe-area-inset-left));
   }
 
+  .loading-bar {
+    top: max(0.45rem, env(safe-area-inset-top));
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(15rem, calc(100vw - 22rem));
+    flex-direction: row;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.35rem 0.75rem;
+    border-radius: 999px;
+  }
+
+  .loading-track {
+    width: 4rem;
+    flex: 0 0 4rem;
+  }
+
+  .loading-label {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   #coin-stage {
     padding-bottom: 7.5rem;
   }
