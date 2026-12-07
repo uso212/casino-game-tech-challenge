@@ -1,0 +1,76 @@
+{
+  "status": "ok",
+  "ok": true,
+  "request": {
+    "model": "jev-latest",
+    "state": {
+      "task": {
+        "prompt": "M0: prune heavy deps, define pure TypeScript contracts in src/contracts, write mock probe script, bundle baseline",
+        "input_files": [],
+        "slices": [
+          {
+            "id": "default",
+            "prompt": "M0: prune heavy deps, define pure TypeScript contracts in src/contracts, write mock probe script, bundle baseline"
+          }
+        ]
+      }
+    },
+    "question_ids": [
+      "worker.default",
+      "capability.default",
+      "reviewer.default"
+    ],
+    "worker_criteria_keys": [
+      "ts_core",
+      "ts_test",
+      "docs",
+      "coordination_tooling",
+      "pixi_ui",
+      "pixi_audio",
+      "pixi_animation",
+      "pixi_optimization",
+      "none"
+    ],
+    "review_criteria_keys": [
+      "code_audit",
+      "architecture_audit"
+    ]
+  },
+  "response": {
+    "choices": {
+      "worker.default": {
+        "choice": "ts_core",
+        "confidence": 0.94,
+        "probabilities": {
+          "ts_core": 0.95,
+          "ts_test": 0.02,
+          "docs": 0.0,
+          "coordination_tooling": 0.02,
+          "pixi_ui": 0.0,
+          "pixi_audio": 0.0,
+          "pixi_animation": 0.0,
+          "pixi_optimization": 0.01,
+          "none": 0.0
+        }
+      },
+      "capability.default": {
+        "choice": "clear_spec",
+        "confidence": 0.35,
+        "probabilities": {
+          "routine": 0.05,
+          "clear_spec": 0.57,
+          "critical": 0.38
+        }
+      },
+      "reviewer.default": {
+        "choice": "architecture_audit",
+        "confidence": 0.96,
+        "probabilities": {
+          "code_audit": 0.02,
+          "architecture_audit": 0.98
+        }
+      }
+    },
+    "request_id": "req_01a24948934d764496e33d34d951fad8"
+  }
+}

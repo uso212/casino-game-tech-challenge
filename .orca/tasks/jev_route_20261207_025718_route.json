@@ -1,0 +1,232 @@
+{
+  "status": "ok",
+  "ok": true,
+  "request": {
+    "model": "jev-latest",
+    "state": {
+      "task": {
+        "prompt": "Implement Coin Flip Game-Feel, Mobile Layout, Audio, Bug Fixes, Verification, and KNOWN_GAPS.md",
+        "input_files": [],
+        "slices": [
+          {
+            "id": "layout-ui-hud",
+            "prompt": "Full-screen mobile-first layout, HUD, SVG mute icon, split Heads/Tails pill, payout count-up and balance squeeze in index.html, coinflip.css, HtmlCoinflipControls.ts"
+          },
+          {
+            "id": "pixi-audio-feel",
+            "prompt": "Zero-allocation resize procedural Pixi background, landing shockwave/burst FX, visible 140ms Turbo spin, and procedural WebAudio land/tier_up/tier_down cues in PixiStage.ts, PixiCoinPresenter.ts, PixiSoundAdapter.ts"
+          },
+          {
+            "id": "reducer-composition-fix",
+            "prompt": "Fix tab-switch expired-quote bug in reducer.ts and CompositionRoot.ts, wire audio cues, and add Vitest unit tests"
+          },
+          {
+            "id": "e2e-perf-verify",
+            "prompt": "Run npm run verify, Playwright E2E tests for expired-quote/count-up/Turbo/portrait/landscape, npm run perf:cold, and capture browser screenshots"
+          },
+          {
+            "id": "docs-known-gaps",
+            "prompt": "Document zero/insufficient balance gap in KNOWN_GAPS.md"
+          }
+        ]
+      }
+    },
+    "question_ids": [
+      "worker.layout-ui-hud",
+      "capability.layout-ui-hud",
+      "reviewer.layout-ui-hud",
+      "worker.pixi-audio-feel",
+      "capability.pixi-audio-feel",
+      "reviewer.pixi-audio-feel",
+      "worker.reducer-composition-fix",
+      "capability.reducer-composition-fix",
+      "reviewer.reducer-composition-fix",
+      "worker.e2e-perf-verify",
+      "capability.e2e-perf-verify",
+      "reviewer.e2e-perf-verify",
+      "worker.docs-known-gaps",
+      "capability.docs-known-gaps",
+      "reviewer.docs-known-gaps"
+    ],
+    "worker_criteria_keys": [
+      "ts_core",
+      "ts_test",
+      "docs",
+      "coordination_tooling",
+      "pixi_ui",
+      "pixi_audio",
+      "pixi_animation",
+      "pixi_optimization",
+      "none"
+    ],
+    "review_criteria_keys": [
+      "code_audit",
+      "architecture_audit"
+    ]
+  },
+  "response": {
+    "choices": {
+      "worker.layout-ui-hud": {
+        "choice": "pixi_ui",
+        "confidence": 0.94,
+        "probabilities": {
+          "ts_core": 0.01,
+          "ts_test": 0.0,
+          "docs": 0.0,
+          "coordination_tooling": 0.0,
+          "pixi_ui": 0.95,
+          "pixi_audio": 0.0,
+          "pixi_animation": 0.0,
+          "pixi_optimization": 0.0,
+          "none": 0.04
+        }
+      },
+      "capability.layout-ui-hud": {
+        "choice": "clear_spec",
+        "confidence": 0.73,
+        "probabilities": {
+          "routine": 0.14,
+          "clear_spec": 0.82,
+          "critical": 0.04
+        }
+      },
+      "reviewer.layout-ui-hud": {
+        "choice": "code_audit",
+        "confidence": 0.88,
+        "probabilities": {
+          "code_audit": 0.94,
+          "architecture_audit": 0.06
+        }
+      },
+      "worker.pixi-audio-feel": {
+        "choice": "pixi_audio",
+        "confidence": 0.73,
+        "probabilities": {
+          "ts_core": 0.0,
+          "ts_test": 0.0,
+          "docs": 0.0,
+          "coordination_tooling": 0.0,
+          "pixi_ui": 0.02,
+          "pixi_audio": 0.76,
+          "pixi_animation": 0.19,
+          "pixi_optimization": 0.03,
+          "none": 0.0
+        }
+      },
+      "capability.pixi-audio-feel": {
+        "choice": "clear_spec",
+        "confidence": 0.42,
+        "probabilities": {
+          "routine": 0.01,
+          "clear_spec": 0.61,
+          "critical": 0.38
+        }
+      },
+      "reviewer.pixi-audio-feel": {
+        "choice": "code_audit",
+        "confidence": 0.94,
+        "probabilities": {
+          "code_audit": 0.97,
+          "architecture_audit": 0.03
+        }
+      },
+      "worker.reducer-composition-fix": {
+        "choice": "ts_core",
+        "confidence": 0.93,
+        "probabilities": {
+          "ts_core": 0.94,
+          "ts_test": 0.06,
+          "docs": 0.0,
+          "coordination_tooling": 0.0,
+          "pixi_ui": 0.0,
+          "pixi_audio": 0.0,
+          "pixi_animation": 0.0,
+          "pixi_optimization": 0.0,
+          "none": 0.0
+        }
+      },
+      "capability.reducer-composition-fix": {
+        "choice": "clear_spec",
+        "confidence": 0.31,
+        "probabilities": {
+          "routine": 0.06,
+          "clear_spec": 0.54,
+          "critical": 0.4
+        }
+      },
+      "reviewer.reducer-composition-fix": {
+        "choice": "architecture_audit",
+        "confidence": 0.66,
+        "probabilities": {
+          "code_audit": 0.17,
+          "architecture_audit": 0.83
+        }
+      },
+      "worker.e2e-perf-verify": {
+        "choice": "coordination_tooling",
+        "confidence": 0.67,
+        "probabilities": {
+          "ts_core": 0.0,
+          "ts_test": 0.26,
+          "docs": 0.0,
+          "coordination_tooling": 0.71,
+          "pixi_ui": 0.0,
+          "pixi_audio": 0.0,
+          "pixi_animation": 0.0,
+          "pixi_optimization": 0.02,
+          "none": 0.01
+        }
+      },
+      "capability.e2e-perf-verify": {
+        "choice": "clear_spec",
+        "confidence": 0.53,
+        "probabilities": {
+          "routine": 0.07,
+          "clear_spec": 0.69,
+          "critical": 0.24
+        }
+      },
+      "reviewer.e2e-perf-verify": {
+        "choice": "code_audit",
+        "confidence": 0.22,
+        "probabilities": {
+          "code_audit": 0.61,
+          "architecture_audit": 0.39
+        }
+      },
+      "worker.docs-known-gaps": {
+        "choice": "docs",
+        "confidence": 1.0,
+        "probabilities": {
+          "ts_core": 0.0,
+          "ts_test": 0.0,
+          "docs": 1.0,
+          "coordination_tooling": 0.0,
+          "pixi_ui": 0.0,
+          "pixi_audio": 0.0,
+          "pixi_animation": 0.0,
+          "pixi_optimization": 0.0,
+          "none": 0.0
+        }
+      },
+      "capability.docs-known-gaps": {
+        "choice": "routine",
+        "confidence": 0.88,
+        "probabilities": {
+          "routine": 0.92,
+          "clear_spec": 0.07,
+          "critical": 0.01
+        }
+      },
+      "reviewer.docs-known-gaps": {
+        "choice": "code_audit",
+        "confidence": 0.16,
+        "probabilities": {
+          "code_audit": 0.58,
+          "architecture_audit": 0.42
+        }
+      }
+    },
+    "request_id": "req_01a24e6f3131740688169a3ee5514e79"
+  }
+}
