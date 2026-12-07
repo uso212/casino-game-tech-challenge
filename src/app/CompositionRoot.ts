@@ -91,6 +91,7 @@ export class CompositionRoot {
   #controls: HtmlCoinflipControls | null = null;
   #unsubscribe: (() => void) | undefined;
   #scheduledQuote: QuoteSnapshot | null = null;
+  #lastQuotedMultiplier: number | null = null;
   #connected = false;
   #reconnectAttempt = 0;
   #pendingReconnectWhileHidden = false;
@@ -100,7 +101,13 @@ export class CompositionRoot {
     this.#coinStageElement = options.coinStageElement;
     this.#random = options.random ?? Math.random;
     this.#stage = new PixiStage(options.stageElement);
-    this.#presenter = new PixiCoinPresenter(this.#stage);
+    this.#presenter = new PixiCoinPresenter(this.#stage, {
+      onStateChange: (visualState) => {
+        if (visualState === "landing_bounce") {
+          this.#audio.play("land");
+        }
+      },
+    });
     this.#audio = options.audio ?? new PixiSoundAdapter({ preload: false });
     this.#loadingBar = options.loadingBarElement
       ? new HtmlLoadingBar(options.loadingBarElement)
@@ -126,6 +133,17 @@ export class CompositionRoot {
         this.#scheduledQuote = quote;
         this.#cancelTimer("quote_expiry");
         if (quote) {
+          if (
+            this.#lastQuotedMultiplier !== null &&
+            quote.multiplier !== this.#lastQuotedMultiplier
+          ) {
+            this.#audio.play(
+              quote.multiplier > this.#lastQuotedMultiplier
+                ? "tier_up"
+                : "tier_down",
+            );
+          }
+          this.#lastQuotedMultiplier = quote.multiplier;
           this.#startTimer(
             "quote_expiry",
             Math.max(0, Date.parse(quote.expiresAt) - this.#clock.now()),
@@ -564,6 +582,15 @@ export class CompositionRoot {
     }
     if (this.#connected && !state.sessionReplaced) {
       this.#startTimer("heartbeat_ping", FOREGROUND_GRACE_MS);
+    }
+    const nowMs = this.#clock.now();
+    if (state.quote !== null && Date.parse(state.quote.expiresAt) <= nowMs) {
+      this.#store.dispatch({
+        type: "QUOTE_EXPIRED",
+        quoteId: state.quote.quoteId,
+        expiresAt: state.quote.expiresAt,
+        nowMs,
+      });
     }
   };
 

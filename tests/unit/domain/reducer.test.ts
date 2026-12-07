@@ -323,7 +323,7 @@ describe("roundReducer", () => {
     ).toEqual([state, []]);
   });
 
-  it("rejects FLIP_REQUESTED when quote is missing, mismatched, or expired", () => {
+  it("rejects FLIP_REQUESTED when quote is missing or mismatched", () => {
     const nowMs = Date.parse("2026-12-06T00:05:00.000Z");
     const noQuote = createInitialRoundState();
     expect(roundReducer(noQuote, { type: "FLIP_REQUESTED", nowMs })).toEqual([
@@ -331,8 +331,26 @@ describe("roundReducer", () => {
       [],
     ]);
 
-    const expiredQuote = {
+    const mismatchedQuote = {
       ...noQuote,
+      bet: 5,
+      quote: {
+        quoteId: "q-old",
+        bet: 1,
+        multiplier: 1.95,
+        expiresAt: "2026-12-06T00:10:00.000Z",
+        betGeneration: 0,
+      },
+    };
+    expect(
+      roundReducer(mismatchedQuote, { type: "FLIP_REQUESTED", nowMs }),
+    ).toEqual([mismatchedQuote, []]);
+  });
+
+  it("clears expired quote and issues a fresh get_quote on FLIP_REQUESTED", () => {
+    const nowMs = Date.parse("2026-12-06T00:05:00.000Z");
+    const expiredQuote = {
+      ...createInitialRoundState(),
       quote: {
         quoteId: "q-exp",
         bet: 1,
@@ -341,9 +359,20 @@ describe("roundReducer", () => {
         betGeneration: 0,
       },
     };
-    expect(
-      roundReducer(expiredQuote, { type: "FLIP_REQUESTED", nowMs }),
-    ).toEqual([expiredQuote, []]);
+    const [nextState, effects] = roundReducer(expiredQuote, {
+      type: "FLIP_REQUESTED",
+      nowMs,
+    });
+    expect(nextState.phase).toBe("Idle");
+    expect(nextState.quote).toBeNull();
+    expect(nextState.pendingQuoteReqId).toBe("quote-0-0-1");
+    expect(effects).toEqual([
+      {
+        type: "SEND_MESSAGE",
+        message: { reqId: "quote-0-0-1", type: "get_quote", bet: 1 },
+      },
+      { type: "START_TIMER", id: "quote_deadline", delayMs: 8000 },
+    ]);
   });
 
   it("emits SKIP_PLAYBACK on SKIP_PRESENTATION or enabling turbo mid-flip", () => {

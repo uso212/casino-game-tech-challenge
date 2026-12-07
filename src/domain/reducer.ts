@@ -692,13 +692,20 @@ export const roundReducer: RoundReducer = (
       if (
         state.quote === null ||
         state.quote.bet !== state.bet ||
-        state.quote.betGeneration !== state.betGeneration ||
+        state.quote.betGeneration !== state.betGeneration
+      ) {
+        return [state, []];
+      }
+      if (
         isQuoteExpired({
           expiresAt: state.quote.expiresAt,
           nowMs: event.nowMs,
         })
       ) {
-        return [state, []];
+        return issueQuote({
+          ...state,
+          quote: null,
+        });
       }
 
       const nextReqGen = state.requestGeneration + 1;

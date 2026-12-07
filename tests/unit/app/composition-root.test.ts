@@ -3,6 +3,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RoundState, RoundStore } from "../../../src/contracts/index.ts";
 
 let capturedStore: RoundStore | null = null;
+let capturedPresenterOptions: {
+  onStateChange?: (visualState: string) => void;
+} | null = null;
 const renderedStates: RoundState[] = [];
 
 vi.mock("pixi.js", () => ({
@@ -24,6 +27,12 @@ vi.mock("../../../src/features/coinflip/index.ts", () => ({
     destroy(): void {}
   },
   PixiCoinPresenter: class MockPresenter {
+    constructor(
+      _stage: unknown,
+      options?: { onStateChange?: (visualState: string) => void },
+    ) {
+      capturedPresenterOptions = options ?? null;
+    }
     presentFlip() {
       return { promise: Promise.resolve(), cancel: vi.fn() };
     }
@@ -93,6 +102,7 @@ afterEach(() => {
   vi.useRealTimers();
   FakeWebSocket.instances.length = 0;
   capturedStore = null;
+  capturedPresenterOptions = null;
   renderedStates.length = 0;
 });
 
@@ -883,6 +893,103 @@ describe("CompositionRoot M2 heartbeat, visibility, backoff and drop windows", (
     await vi.advanceTimersByTimeAsync(1);
     expect(FakeWebSocket.instances).toHaveLength(3);
     expect(ws2.sent.filter((m) => m.type === "ping")).toHaveLength(0);
+
+    await startPromise;
+    root.destroy();
+  });
+
+  it("proactively refreshes expired quotes when document becomes visible", async () => {
+    const { doc } = setupEnvironment({ hidden: true });
+    vi.setSystemTime(new Date("2026-12-06T00:00:00.000Z"));
+    const { CompositionRoot } =
+      await import("../../../src/app/CompositionRoot.ts");
+    const root = new CompositionRoot({
+      stageElement: { appendChild: vi.fn() } as unknown as HTMLElement,
+      coinStageElement: {} as HTMLElement,
+    });
+    const startPromise = root.start();
+    const ws = FakeWebSocket.instances[0]!;
+    ws.dispatchEvent(new Event("open"));
+    sendWelcome(ws);
+
+    const quoteReq = ws.sent.filter((m) => m.type === "get_quote").at(-1)!;
+    ws.receive({
+      type: "quote",
+      reqId: quoteReq.reqId,
+      quoteId: "q-stale",
+      bet: 1,
+      multiplier: 1.95,
+      expiresAt: "2026-12-06T00:01:00.000Z",
+    });
+    expect(capturedStore!.getState().quote?.quoteId).toBe("q-stale");
+
+    // Advance system time past expiry without firing the throttled timer
+    vi.setSystemTime(new Date("2026-12-06T00:02:00.000Z"));
+    const quoteCountBefore = ws.sent.filter(
+      (m) => m.type === "get_quote",
+    ).length;
+
+    doc.hidden = false;
+    doc.dispatchEvent(new Event("visibilitychange"));
+
+    expect(capturedStore!.getState().quote).toBeNull();
+    const quoteCountAfter = ws.sent.filter(
+      (m) => m.type === "get_quote",
+    ).length;
+    expect(quoteCountAfter).toBe(quoteCountBefore + 1);
+
+    await startPromise;
+    root.destroy();
+  });
+
+  it("plays land on landing_bounce and tier_up / tier_down when quote multiplier changes", async () => {
+    setupEnvironment();
+    const audio = {
+      unlock: vi.fn(),
+      play: vi.fn(),
+      setMuted: vi.fn(),
+      isMuted: vi.fn(() => false),
+    };
+    const { CompositionRoot } =
+      await import("../../../src/app/CompositionRoot.ts");
+    const root = new CompositionRoot({
+      stageElement: { appendChild: vi.fn() } as unknown as HTMLElement,
+      coinStageElement: {} as HTMLElement,
+      audio,
+    });
+    const startPromise = root.start();
+    const ws = FakeWebSocket.instances[0]!;
+    ws.dispatchEvent(new Event("open"));
+    sendWelcome(ws);
+
+    // Initial quote does not play tier_up / tier_down
+    sendQuote(ws, "q-1", 1);
+    expect(audio.play).not.toHaveBeenCalledWith("tier_up");
+    expect(audio.play).not.toHaveBeenCalledWith("tier_down");
+
+    // Higher multiplier -> tier_up
+    ws.receive({
+      type: "quote_changed",
+      quoteId: "q-1",
+      bet: 1,
+      multiplier: 2.1,
+    });
+    expect(audio.play).toHaveBeenCalledWith("tier_up");
+
+    // Lower multiplier -> tier_down
+    ws.receive({
+      type: "quote_changed",
+      quoteId: "q-1",
+      bet: 1,
+      multiplier: 1.85,
+    });
+    expect(audio.play).toHaveBeenCalledWith("tier_down");
+
+    // Landing bounce -> land
+    capturedPresenterOptions?.onStateChange?.("spin");
+    expect(audio.play).not.toHaveBeenCalledWith("land");
+    capturedPresenterOptions?.onStateChange?.("landing_bounce");
+    expect(audio.play).toHaveBeenCalledWith("land");
 
     await startPromise;
     root.destroy();
