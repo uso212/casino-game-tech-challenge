@@ -5,13 +5,21 @@ import type { AudioPort } from "../../contracts/index.ts";
 const MUTE_STORAGE_KEY = "coinflip.audio.muted";
 
 /** Supported procedural sound effect cue names. */
-export type SfxCue = "flip" | "win" | "lose" | "click";
+export type SfxCue =
+  | "flip"
+  | "win"
+  | "lose"
+  | "click"
+  | "land"
+  | "tier_up"
+  | "tier_down";
 
 interface CueSpec {
   readonly durationSec: number;
   readonly startHz: number;
   readonly endHz: number;
   readonly gain: number;
+  readonly overtone?: number;
 }
 
 const CUE_SPECS: Record<SfxCue, CueSpec> = {
@@ -19,7 +27,21 @@ const CUE_SPECS: Record<SfxCue, CueSpec> = {
   flip: { durationSec: 0.16, startHz: 320, endHz: 760, gain: 0.18 },
   win: { durationSec: 0.28, startHz: 523.25, endHz: 1046.5, gain: 0.22 },
   lose: { durationSec: 0.24, startHz: 340, endHz: 170, gain: 0.18 },
+  land: {
+    durationSec: 0.09,
+    startHz: 260,
+    endHz: 125,
+    gain: 0.23,
+    overtone: 2.73,
+  },
+  tier_up: { durationSec: 0.2, startHz: 660, endHz: 990, gain: 0.15 },
+  tier_down: { durationSec: 0.17, startHz: 510, endHz: 330, gain: 0.1 },
 };
+const PRELOADED_CUES = ["click", "flip", "win", "lose"] as const;
+
+function isSfxCue(cue: string): cue is SfxCue {
+  return Object.hasOwn(CUE_SPECS, cue);
+}
 
 function readPersistedMute(): boolean {
   try {
@@ -37,15 +59,13 @@ function writePersistedMute(muted: boolean): void {
   }
 }
 
-function getAudioContextConstructor(): (typeof AudioContext) | null {
+function getAudioContextConstructor(): typeof AudioContext | null {
   const globalWithWebkit = globalThis as {
     AudioContext?: typeof AudioContext;
     webkitAudioContext?: typeof AudioContext;
   };
   return (
-    globalWithWebkit.AudioContext ??
-    globalWithWebkit.webkitAudioContext ??
-    null
+    globalWithWebkit.AudioContext ?? globalWithWebkit.webkitAudioContext ?? null
   );
 }
 
@@ -65,7 +85,13 @@ function synthesizeCueBuffer(
       const freq = spec.startHz + (spec.endHz - spec.startHz) * progress;
       const envelope = Math.sin(Math.PI * progress);
       phase += (2 * Math.PI * freq) / sampleRate;
-      channel[i] = Math.sin(phase) * spec.gain * envelope;
+      let sample = Math.sin(phase) * envelope;
+      if (spec.overtone !== undefined) {
+        const strike = Math.min(1, progress * 40) * (1 - progress) ** 3;
+        sample =
+          (Math.sin(phase) + 0.38 * Math.sin(phase * spec.overtone)) * strike;
+      }
+      channel[i] = sample * spec.gain;
     }
 
     return buffer;
@@ -143,14 +169,14 @@ export class PixiSoundAdapter implements AudioPort {
   /** Plays a named cue if unlocked, unmuted, and WebAudio is available. */
   play(cue: string): void {
     if (this.#destroyed || this.#muted || !this.#unlocked) return;
-    if (!(cue in CUE_SPECS)) return;
+    if (!isSfxCue(cue)) return;
 
     const soundLib = this.#sound;
     const audioContext = this.#getAudioContext(soundLib);
     if (!soundLib || !audioContext) return;
 
     try {
-      this.#ensureCuesRegistered(soundLib, audioContext);
+      this.#registerCue(soundLib, audioContext, cue);
       if (soundLib.exists(cue)) {
         soundLib.play(cue);
       }
@@ -268,12 +294,20 @@ export class PixiSoundAdapter implements AudioPort {
     if (this.#cuesRegistered) return;
     this.#cuesRegistered = true;
 
-    for (const [cue, spec] of Object.entries(CUE_SPECS)) {
-      if (soundLib.exists(cue)) continue;
-      const buffer = synthesizeCueBuffer(audioContext, spec);
-      if (buffer) {
-        soundLib.add(cue, buffer);
-      }
+    for (const cue of PRELOADED_CUES) {
+      this.#registerCue(soundLib, audioContext, cue);
+    }
+  }
+
+  #registerCue(
+    soundLib: SoundLibrary,
+    audioContext: AudioContext,
+    cue: SfxCue,
+  ): void {
+    if (soundLib.exists(cue)) return;
+    const buffer = synthesizeCueBuffer(audioContext, CUE_SPECS[cue]);
+    if (buffer) {
+      soundLib.add(cue, buffer);
     }
   }
 
