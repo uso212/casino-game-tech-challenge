@@ -4,9 +4,9 @@ Mobile-first PixiJS v8 + TypeScript Coinflip client built for low-end Android de
 
 ## Quick Start (≤ 5 Commands)
 
-1. Start the local mock WebSocket server (in a separate terminal, from `C:\Users\jonat\Documents\challenge-coinflip` or `$env:COINFLIP_MOCK_DIR`):
+1. Start the local mock WebSocket server (in a separate terminal, from `C:\Users\jonat\Documents\challenge-coinflip` or `$env:COINFLIP_MOCK_DIR`; requires Node `>=24 <27` and `pnpm`):
    ```powershell
-   cd $env:COINFLIP_MOCK_DIR; npm start
+   cd $env:COINFLIP_MOCK_DIR; pnpm install; pnpm start
    ```
 2. Install dependencies:
    ```powershell
