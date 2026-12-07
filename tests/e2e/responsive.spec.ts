@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import {
   assertLayoutInvariants,
@@ -6,7 +7,15 @@ import {
   installMockSocket,
 } from "./helpers.ts";
 
-const SCREENSHOT_DIR = "Docs/Reports/screenshots";
+const SCREENSHOT_DIR = "plan/screenshots";
+
+async function captureLayout(page: Page, filename: string): Promise<void> {
+  await expect(page.locator("#loading-bar")).toBeHidden();
+  await page.screenshot({
+    path: `${SCREENSHOT_DIR}/${filename}`,
+    scale: "css",
+  });
+}
 
 test.describe("responsive layout, touch targets, and mid-flip rotation", () => {
   test("390x844 portrait layout has >=44px targets, non-zero canvas, and settles", async ({
@@ -18,11 +27,12 @@ test.describe("responsive layout, touch targets, and mid-flip rotation", () => {
 
     await page.goto("/");
     await expect(page.locator("#flip")).toBeEnabled();
-    await assertLayoutInvariants(page);
+    await expect(page.locator("canvas")).toBeVisible();
 
     if (testInfo.project.name === "mobile-portrait") {
-      await page.screenshot({ path: `${SCREENSHOT_DIR}/portrait-idle.png` });
+      await captureLayout(page, "portrait-idle.png");
     }
+    await assertLayoutInvariants(page);
 
     await page.locator("#flip").click();
     await expect
@@ -32,7 +42,7 @@ test.describe("responsive layout, touch targets, and mid-flip rotation", () => {
     await assertLayoutInvariants(page);
 
     if (testInfo.project.name === "mobile-portrait") {
-      await page.screenshot({ path: `${SCREENSHOT_DIR}/portrait-settled.png` });
+      await captureLayout(page, "portrait-settled.png");
     }
 
     expect(mock.sent.filter((m) => m.type === "place_round")).toHaveLength(1);
@@ -48,6 +58,10 @@ test.describe("responsive layout, touch targets, and mid-flip rotation", () => {
 
     await page.goto("/");
     await expect(page.locator("#flip")).toBeEnabled();
+    await expect(page.locator("canvas")).toBeVisible();
+    if (testInfo.project.name === "mobile-portrait") {
+      await captureLayout(page, "landscape.png");
+    }
     await assertLayoutInvariants(page);
 
     await page.locator("#flip").click();
@@ -56,10 +70,6 @@ test.describe("responsive layout, touch targets, and mid-flip rotation", () => {
       .toBe(true);
     await expect(page.locator("#result")).toHaveText("heads · Payout 19.5");
     await assertLayoutInvariants(page);
-
-    if (testInfo.project.name === "mobile-portrait") {
-      await page.screenshot({ path: `${SCREENSHOT_DIR}/landscape.png` });
-    }
 
     expect(mock.sent.filter((m) => m.type === "place_round")).toHaveLength(1);
     expect(errors).toEqual([]);
@@ -74,6 +84,10 @@ test.describe("responsive layout, touch targets, and mid-flip rotation", () => {
 
     await page.goto("/");
     await expect(page.locator("#flip")).toBeEnabled();
+    await expect(page.locator("canvas")).toBeVisible();
+    if (testInfo.project.name === "desktop") {
+      await captureLayout(page, "desktop.png");
+    }
     await assertLayoutInvariants(page);
 
     await page.locator("#flip").click();
@@ -82,10 +96,6 @@ test.describe("responsive layout, touch targets, and mid-flip rotation", () => {
       .toBe(true);
     await expect(page.locator("#result")).toHaveText("heads · Payout 19.5");
     await assertLayoutInvariants(page);
-
-    if (testInfo.project.name === "desktop") {
-      await page.screenshot({ path: `${SCREENSHOT_DIR}/desktop.png` });
-    }
 
     expect(mock.sent.filter((m) => m.type === "place_round")).toHaveLength(1);
     expect(errors).toEqual([]);

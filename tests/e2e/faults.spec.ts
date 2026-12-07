@@ -249,42 +249,69 @@ test.describe("faults, recovery, repricing, turbo, and resume", () => {
     expect(errors).toEqual([]);
   });
 
-  test("turbo snaps to authoritative face with single completion", async ({
+  test("turbo visibly flips to the authoritative face with single completion", async ({
     page,
   }) => {
     const errors = attachErrorListeners(page);
-    const mock = await installMockSocket(page, (request, { defaultReply, send }) => {
-      if (request.type === "place_round") {
-        send({
-          reqId: request.reqId,
-          type: "round",
-          round: {
-            ...probe.messages.round.round,
-            pick: "heads",
-            result: "tails",
-            payout: 0,
-            state: "open",
-          },
-        });
-        return;
-      }
-      if (request.type === "ack_round") {
-        send({
-          reqId: request.reqId,
-          type: "acked",
-          roundId: request.roundId,
-          balance: 990,
-        });
-        return;
-      }
-      send(defaultReply);
-    });
+    await page.clock.install();
+    const mock = await installMockSocket(
+      page,
+      (request, { defaultReply, send }) => {
+        if (request.type === "place_round") {
+          send({
+            reqId: request.reqId,
+            type: "round",
+            round: {
+              ...probe.messages.round.round,
+              pick: "heads",
+              result: "tails",
+              payout: 0,
+              state: "open",
+            },
+          });
+          return;
+        }
+        if (request.type === "ack_round") {
+          send({
+            reqId: request.reqId,
+            type: "acked",
+            roundId: request.roundId,
+            balance: 990,
+          });
+          return;
+        }
+        send(defaultReply);
+      },
+    );
 
     await page.goto("/");
     await expect(page.locator("#flip")).toBeEnabled();
 
     await page.locator("#turbo").check();
-    await page.locator("#flip").click();
+    await expect(page.locator("#loading-bar")).toBeHidden();
+    const canvas = await page.locator("canvas").boundingBox();
+    if (!canvas) throw new Error("Missing coin canvas bounds");
+    const clip = {
+      x: canvas.x + canvas.width * 0.35,
+      y: canvas.y + canvas.height * 0.27,
+      width: canvas.width * 0.3,
+      height: canvas.height * 0.24,
+    };
+    const idleFrame = await page.screenshot({ clip });
+    // Pause before releasing the round, then render a frame within Turbo's spin.
+    await page.clock.pauseAt(
+      new Date((await page.evaluate(() => Date.now())) + 100),
+    );
+    await page
+      .locator("#flip")
+      .evaluate((button: HTMLButtonElement) => button.click());
+    await expect
+      .poll(() => mock.received.some((m) => m.type === "round"))
+      .toBe(true);
+    await page.clock.runFor(80);
+    expect(mock.sent.filter((m) => m.type === "ack_round")).toHaveLength(0);
+    expect((await page.screenshot({ clip })).equals(idleFrame)).toBe(false);
+    await page.clock.resume();
 
     await expect
       .poll(() => mock.received.some((m) => m.type === "acked"))

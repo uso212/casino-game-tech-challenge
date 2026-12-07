@@ -142,6 +142,12 @@ export async function assertLayoutInvariants(page: Page): Promise<void> {
         bottom: rect.bottom,
         width: rect.width,
         height: rect.height,
+        reachable: el.contains(
+          document.elementFromPoint(
+            rect.left + rect.width / 2,
+            rect.top + rect.height / 2,
+          ),
+        ),
       };
     });
     return {
@@ -160,10 +166,15 @@ export async function assertLayoutInvariants(page: Page): Promise<void> {
       44,
     );
     expect(box.left, `${box.selector} left >= 0`).toBeGreaterThanOrEqual(0);
+    expect(box.top, `${box.selector} top >= 0`).toBeGreaterThanOrEqual(0);
     expect(
-      box.right,
-      `${box.selector} right <= viewport`,
-    ).toBeLessThanOrEqual(metrics.innerWidth + 1);
+      box.bottom,
+      `${box.selector} bottom <= viewport`,
+    ).toBeLessThanOrEqual(metrics.innerHeight);
+    expect(box.reachable, `${box.selector} center is reachable`).toBe(true);
+    expect(box.right, `${box.selector} right <= viewport`).toBeLessThanOrEqual(
+      metrics.innerWidth + 1,
+    );
   }
 
   for (let i = 0; i < metrics.boxes.length; i++) {
